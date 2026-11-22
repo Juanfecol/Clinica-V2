@@ -5,6 +5,7 @@ import PriceListModal from './components/PriceListModal';
 import ChatbotModal from './components/ChatbotModal';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import ModularReveal from './components/ModularReveal';
+import LeadPreQualWidget from './components/LeadPreQualWidget';
 import {
   MapPin,
   Clock,
@@ -1330,8 +1331,28 @@ export default function App() {
     const valorEstimado = getEstimatedLeadValue(bookingTreatment);
     const attribution = getStoredAttribution();
 
-    // a) Envío silencioso en segundo plano a GoHighLevel (/api/ghl-lead) con atribución First-Party
+    const GHL_WEBHOOK_URL =
+      'https://services.leadconnectorhq.com/hooks/gfTxFynWnzP12lVZbIc4/webhook-trigger/2b018942-88ea-4461-8422-d8a9b5d99565';
+
+    // a) Envío silencioso en segundo plano a GoHighLevel (Inbound Webhook directo + /api/ghl-lead) con atribución First-Party
     try {
+      fetch(GHL_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          source: 'website_booking_card',
+          name: cleanName,
+          phone: cleanPhone,
+          tratamento_de_interesse: localizedTreatmentTitle,
+          urgencia: selectedDay,
+          periodo_preferido: selectedTime,
+          preferencia_contacto: 'WhatsApp',
+          submitted_at: new Date().toISOString(),
+          ...attribution,
+        }),
+      }).catch(() => {});
+
       fetch('/api/ghl-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2622,8 +2643,8 @@ export default function App() {
           <ModularReveal>
             <div className="max-w-6xl mx-auto rounded-3xl bg-paper text-ink border border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden">
               <div className="grid grid-cols-1 lg:grid-cols-12">
-                {/* Coluna Esquerda: Retrato Dra. Ana Mata - Marcações Online */}
-                <div className="lg:col-span-5 relative min-h-[420px] sm:min-h-[520px] lg:min-h-full bg-clinic-navy overflow-hidden">
+                {/* Coluna Esquerda: Retrato Dra. Ana Mata + Resumo da Avaliação Clínica (20€) */}
+                <div className="lg:col-span-5 relative min-h-[500px] sm:min-h-[560px] lg:min-h-full bg-clinic-navy overflow-hidden flex flex-col justify-end">
                   <img
                     src="https://clinica-santa-maria-dos-olivais.b-cdn.net/dra_ana_mata_2026.JPG"
                     alt={tr.marcacao.doctorAlt}
@@ -2631,26 +2652,63 @@ export default function App() {
                     decoding="async"
                     className="absolute inset-0 w-full h-full object-cover object-top"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#14161A]/95 via-[#14161A]/35 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#101218] via-[#101218]/60 to-transparent" />
 
-                  <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 lg:p-9 text-paper">
-                    <span className="inline-block px-3 py-1 rounded-full bg-[#d4e157]/20 border border-[#d4e157]/40 text-[#d4e157] text-[10.5px] font-semibold uppercase tracking-[0.12em] mb-3">
-                      {tr.marcacao.doctorBadge}
-                    </span>
-                    <h3 className="font-serif text-3xl sm:text-4xl text-white font-normal leading-tight">
-                      Dra. Ana Mata
-                    </h3>
-                    <p className="text-xs sm:text-sm text-paper/85 mt-2 leading-relaxed max-w-sm">
-                      {tr.marcacao.doctorBio}
-                    </p>
+                  <div className="relative z-10 p-6 sm:p-8 lg:p-9 text-paper space-y-5">
+                    <div>
+                      <span className="inline-block px-3 py-1 rounded-full bg-[#d4e157]/20 border border-[#d4e157]/40 text-[#d4e157] text-[10.5px] font-semibold uppercase tracking-[0.12em] mb-2.5">
+                        {tr.marcacao.doctorBadge}
+                      </span>
+                      <h3 className="font-serif text-3xl sm:text-4xl text-white font-normal leading-tight">
+                        Dra. Ana Mata
+                      </h3>
+                      <p className="text-xs sm:text-[13px] text-paper/85 mt-1.5 leading-relaxed max-w-sm">
+                        {tr.marcacao.doctorBio}
+                      </p>
+                    </div>
+
+                    {/* Resumo orgânico da Consulta de Avaliação Clínica (20€) */}
+                    <div className="rounded-2xl bg-black/40 backdrop-blur-md border border-white/12 p-4 sm:p-5 space-y-3">
+                      <div className="flex items-baseline justify-between gap-3 border-b border-white/12 pb-2.5">
+                        <div>
+                          <p className="font-serif text-base sm:text-lg text-white font-normal leading-snug">
+                            {tr.marcacao.evalTitle}
+                          </p>
+                          <p className="text-[11px] text-paper/70">
+                            {tr.marcacao.evalSubtitle}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="block text-[9.5px] uppercase tracking-[0.12em] text-paper/65 font-medium">
+                            {tr.marcacao.costLabel}
+                          </span>
+                          <span className="font-sans text-2xl text-[#d4e157] font-semibold tracking-tight tabular-nums leading-none">
+                            20€
+                          </span>
+                        </div>
+                      </div>
+
+                      <ul className="grid grid-cols-1 gap-1.5 text-[11.5px] sm:text-xs text-paper/90">
+                        {tr.marcacao.includesItems.map((item, idx) => (
+                          <li key={idx} className="flex items-center gap-2">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#d4e157] shrink-0" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <p className="text-[10.5px] text-paper/65 italic pt-0.5">
+                        {tr.marcacao.evalFootnote}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                {/* Coluna Direita: Marcações Online em Tempo Real + Sobre a nossa avaliação (Diseño Editorial Simplificado) */}
-                <div className="lg:col-span-7 p-7 sm:p-10 lg:p-12 flex flex-col justify-between gap-7">
-                  {/* Encabezado limpio y respirable */}
+                {/* Coluna Direita: Fluxo Interativo de Pré-Qualificação em 3 Passos + Contacto Direto */}
+                <div className="lg:col-span-7 p-6 sm:p-10 lg:p-11 flex flex-col justify-between gap-6">
+                  {/* Cabeçalho Editorial */}
                   <div>
-                    <div className="inline-flex items-center gap-2 mb-3.5">
+                    <div className="inline-flex items-center gap-2 mb-3">
                       <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -2660,92 +2718,68 @@ export default function App() {
                       </span>
                     </div>
 
-                    <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.6rem] text-ink font-normal leading-[1.12] tracking-tight">
+                    <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.45rem] text-ink font-normal leading-[1.12] tracking-tight">
                       {tr.marcacao.cardTitleLead}
                       <em className="text-clinic-navy">{tr.marcacao.cardTitleItalic}</em>
                     </h2>
-                    <p className="text-xs sm:text-[14px] text-muted mt-2.5 leading-relaxed max-w-xl">
+                    <p className="text-xs sm:text-[13.5px] text-muted mt-2 leading-relaxed max-w-xl">
                       {tr.marcacao.cardSubtitle}
                     </p>
                   </div>
 
-                  {/* Bloque Editorial de Evaluación: líneas finas sin cajas pesadas */}
-                  <div className="border-y border-rule py-6 space-y-5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-4">
-                      <div>
-                        <h3 className="font-serif text-xl sm:text-2xl text-ink font-normal">
-                          {tr.marcacao.evalTitle}
-                        </h3>
-                        <p className="text-xs text-muted mt-0.5">
-                          {tr.marcacao.evalSubtitle}
-                        </p>
-                      </div>
-
-                      <div className="flex items-baseline gap-2 shrink-0">
-                        <span className="text-[10.5px] uppercase tracking-[0.12em] text-muted font-medium">
-                          {tr.marcacao.costLabel}
-                        </span>
-                        <span className="font-sans text-2xl sm:text-3xl text-clinic-navy font-semibold tracking-tight tabular-nums">
-                          20€
-                        </span>
-                      </div>
-                    </div>
-
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-6 text-xs sm:text-[13px] text-ink/85 pt-1">
-                      {tr.marcacao.includesItems.map((item, idx) => (
-                        <li key={idx} className="flex items-center gap-2.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-clinic-navy/75 shrink-0" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <p className="text-[11.5px] text-muted/85 italic">
-                      {tr.marcacao.evalFootnote}
-                    </p>
+                  {/* Widget Interativo de Pré-Qualificação (3 Passos -> GoHighLevel + WhatsApp) */}
+                  <div className="rounded-2xl bg-stone/45 border border-rule/80 p-5 sm:p-6">
+                    <LeadPreQualWidget
+                      onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
+                    />
                   </div>
 
-                  {/* Botones de Acción (Liquid Glass) + Nota sutil de confirmación */}
-                  <div className="space-y-3.5">
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+                  {/* Rodapé de Contacto Direto Imediato */}
+                  <div className="pt-4 border-t border-rule flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <p className="text-[11.5px] text-muted leading-snug">
+                      <span className="font-semibold text-ink/85 block sm:inline">
+                        {tr.marcacao.highlight1Strong}
+                      </span>{' '}
+                      {tr.marcacao.highlight1Text}
+                    </p>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <LiquidButton
                         type="button"
                         onClick={() => handleBookingSubmit()}
-                        variant="lime"
-                        className="flex-1 !py-3.5 sm:!py-4 !px-6 text-center !text-xs sm:!text-[13.5px] !font-semibold flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                        variant="secondary"
+                        className="!py-2.5 !px-4 !text-xs !font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <MessageCircle size={16} strokeWidth={2.1} />
-                        <span>{tr.marcacao.submitWhatsApp}</span>
+                        <MessageCircle size={14} strokeWidth={2} />
+                        <span>WhatsApp Direto</span>
                       </LiquidButton>
 
                       <LiquidButton
                         href="tel:+351300601645"
                         variant="primary"
-                        className="!py-3.5 sm:!py-4 !px-6 text-center !text-xs sm:!text-[13.5px] !font-semibold flex items-center justify-center gap-2 tabular-nums shrink-0"
+                        className="!py-2.5 !px-4 !text-xs !font-semibold flex items-center justify-center gap-1.5 tabular-nums shrink-0"
                       >
-                        <Phone size={15} strokeWidth={2} />
+                        <Phone size={13.5} strokeWidth={2} />
                         <span>{tr.marcacao.phoneBtn}</span>
                       </LiquidButton>
                     </div>
-
-                    <p className="text-[11.5px] text-muted text-center sm:text-left">
-                      <span className="font-medium text-ink/85">{tr.marcacao.highlight1Strong}</span>{' '}
-                      {tr.marcacao.highlight1Text}
-                    </p>
                   </div>
                 </div>
               </div>
             </div>
           </ModularReveal>
 
-          {/* Bloco Complementar: Horário, Morada e Mapa */}
-          <ModularReveal delay={1} className="max-w-6xl mx-auto mt-10 sm:mt-12 pt-8 border-t border-ruleDark">
+          {/* Bloco Complementar Orgânico: Horário, Morada, Dados Legais e Mapa Interativo */}
+          <ModularReveal
+            delay={1}
+            className="max-w-6xl mx-auto mt-6 sm:mt-8 rounded-3xl bg-white/[0.03] border border-white/10 p-6 sm:p-8 lg:p-9"
+          >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-6 space-y-5">
-                <div className="grid grid-cols-2 gap-4 sm:gap-6 py-4 border-y border-ruleDark text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6 pb-5 border-b border-ruleDark text-xs">
                   <div>
                     <p className="eyebrow text-mutedInk mb-1.5">{tr.marcacao.scheduleEyebrow}</p>
-                    <p className="text-paper/90 leading-relaxed">
+                    <p className="text-paper/90 leading-relaxed tabular-nums">
                       {tr.marcacao.scheduleWeekdays}
                       <br />
                       {tr.marcacao.scheduleSaturday}
@@ -2753,28 +2787,31 @@ export default function App() {
                   </div>
                   <div>
                     <p className="eyebrow text-mutedInk mb-1.5">{tr.marcacao.addressEyebrow}</p>
-                    <p className="text-paper/90 leading-relaxed">
+                    <p className="text-paper/90 leading-relaxed tabular-nums">
                       Estrada de Moscavide N 32C
                       <br />
-                      1800-279, Lisboa
+                      1800-279, Lisboa · Tel. 211 350 066
                     </p>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-mutedInk/70">
-                  {tr.marcacao.privacyNotePrefix}{' '}
-                  <button
-                    type="button"
-                    onClick={() => setIsPrivacyModalOpen(true)}
-                    className="link-underline py-0.5 text-paper cursor-pointer"
-                  >
-                    {tr.marcacao.privacyLink}
-                  </button>
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-mutedInk/75 tabular-nums">
+                  <span>Sisos &amp; Sorrisos, Lda. · NIF 513863303</span>
+                  <span>
+                    {tr.marcacao.privacyNotePrefix}{' '}
+                    <button
+                      type="button"
+                      onClick={() => setIsPrivacyModalOpen(true)}
+                      className="link-underline py-0.5 text-paper cursor-pointer"
+                    >
+                      {tr.marcacao.privacyLink}
+                    </button>
+                  </span>
+                </div>
               </div>
 
               <div className="lg:col-span-6">
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-black rounded-2xl sm:rounded-3xl border border-white/10 shadow-lg">
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-black rounded-2xl border border-white/10 shadow-lg">
                   {!showMap ? (
                     <div id="map-card-preview" className="absolute inset-0">
                       <img
@@ -2787,7 +2824,7 @@ export default function App() {
                       <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent" />
                       <div className="absolute bottom-3.5 left-3.5 right-3.5 sm:bottom-5 sm:left-5 sm:right-5 flex items-end justify-between gap-2">
                         <div>
-                          <p className="font-sans font-medium text-base sm:text-xl text-paper leading-tight mb-2 sm:mb-3">
+                          <p className="font-sans font-medium text-base sm:text-xl text-paper leading-tight mb-2 sm:mb-3 tabular-nums">
                             Estrada de Moscavide N 32C
                             <br />
                             Lisboa

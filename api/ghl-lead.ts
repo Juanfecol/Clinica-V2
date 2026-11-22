@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 const GHL_LOCATION_ID = 'gfTxFynWnzP12lVZbIc4';
 const GHL_PIPELINE_ID = 'w6AOtRMa1yb7USrRQGBh';
 const GHL_STAGE_NEW_LEAD_ID = '799faf32-5f74-48fc-9b3b-d8ac480c5700';
+const GHL_WEBHOOK_URL = 'https://services.leadconnectorhq.com/hooks/gfTxFynWnzP12lVZbIc4/webhook-trigger/2b018942-88ea-4461-8422-d8a9b5d99565';
 const META_PIXEL_ID = '1754959305395666';
 const DEFAULT_EVENT_SOURCE_URL = 'https://clinicadentariasantamariadosolivais.pt/';
 
@@ -189,10 +190,30 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     }).catch(() => {});
   }
 
+  // Envío siempre activo al Inbound Webhook de GoHighLevel (funciona sin necesidad de GHL_API_KEY)
+  await fetch(GHL_WEBHOOK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: 'api_ghl_lead',
+      locationId: GHL_LOCATION_ID,
+      name: nome,
+      phone: normalizedPhone,
+      tratamento_de_interesse: tratamento,
+      urgencia: dia,
+      periodo_preferido: hora,
+      monetary_value: monetaryValue,
+      event_source_url: cleanEventSourceUrl,
+      submitted_at: new Date().toISOString(),
+      ...attribution,
+    }),
+  }).catch(() => {});
+
   const apiKey = process.env.GHL_API_KEY;
   if (!apiKey || !normalizedPhone) {
     res.status(200).json({
       ok: true,
+      webhookTriggered: true,
       event_source_url: cleanEventSourceUrl,
       skipped: !apiKey ? 'missing_ghl_api_key' : 'missing_phone',
     });
