@@ -16,7 +16,15 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|robots\\.txt|llms\\.txt|banner-video\\.mp4|cuidados-pos-operatorios\\.pdf).*)",
+      "source": "/falar",
+      "destination": "/falar.html"
+    },
+    {
+      "source": "/falar/",
+      "destination": "/falar.html"
+    },
+    {
+      "source": "/((?!api/|assets/|falar\\.html|robots\\.txt|llms\\.txt|banner-video\\.mp4|cuidados-pos-operatorios\\.pdf).*)",
       "destination": "/index.html"
     }
   ]
