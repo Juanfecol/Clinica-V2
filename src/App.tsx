@@ -3,7 +3,7 @@ import { AnimatedCounter } from './components/AnimatedCounter';
 import { LiquidButton, LiquidCard } from './components/LiquidGlass';
 import PriceListModal from './components/PriceListModal';
 import ChatbotModal from './components/ChatbotModal';
-import PrivacyPolicyModal from './components/PrivacyPolicyModal';
+import PrivacyPolicyModal, { LegalModalTab } from './components/PrivacyPolicyModal';
 import ModularReveal from './components/ModularReveal';
 import LeadPreQualWidget from './components/LeadPreQualWidget';
 import {
@@ -27,6 +27,7 @@ import {
   trackLeadConversion,
   trackWhatsAppClick,
   acceptCookies,
+  rejectOptionalCookies,
   getEstimatedLeadValue,
 } from './utils/metaGoogleTracking';
 import { detectDeviceLocale, useDeviceLocale } from './i18n/types';
@@ -377,6 +378,17 @@ export default function App() {
   }, [tr.meta.title, tr.meta.description]);
 
   const [isPostOpModalOpen, setIsPostOpModalOpen] = useState<boolean>(false);
+  const [is404ModalOpen, setIs404ModalOpen] = useState<boolean>(false);
+  const [notFoundPath, setNotFoundPath] = useState<string>('');
+  const [showCookieBanner, setShowCookieBanner] = useState<boolean>(() => {
+    try {
+      const decided = window.localStorage.getItem('cookie_consent_decided');
+      const accepted = window.localStorage.getItem('cookie_consent_accepted');
+      return decided !== 'true' && accepted !== 'true' && accepted !== 'false';
+    } catch {
+      return false;
+    }
+  });
 
   const triggerPostOpPdfBlobDownload = () => {
     fetch('/cuidados-pos-operatorios.pdf')
@@ -409,12 +421,19 @@ export default function App() {
     // Expose acceptCookies globally so any external consent trigger can invoke it without altering UI
     (window as unknown as { acceptCookies?: () => void }).acceptCookies = acceptCookies;
 
-    // Si el usuario entra directamente a /cuidados-pos-operatorios,
-    // abre el documento oficial y descarga el PDF como octet-stream sin bloquear el iframe.
     const cleanPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
     if (cleanPath === '/cuidados-pos-operatorios') {
       setIsPostOpModalOpen(true);
       triggerPostOpPdfBlobDownload();
+    } else if (cleanPath === '/politica-de-privacidade') {
+      setLegalModalTab('privacy');
+      setIsPrivacyModalOpen(true);
+    } else if (cleanPath === '/termos-e-condicoes' || cleanPath === '/aviso-legal') {
+      setLegalModalTab('terms');
+      setIsPrivacyModalOpen(true);
+    } else if (cleanPath !== '' && cleanPath !== '/' && cleanPath !== '/falar' && cleanPath !== '/index.html') {
+      setNotFoundPath(window.location.pathname);
+      setIs404ModalOpen(true);
     }
 
     const handlePopState = () => {
@@ -1013,8 +1032,14 @@ export default function App() {
   const [chatbotInitialTreatment, setChatbotInitialTreatment] = useState<string>('');
   const [chatbotInitialMessage, setChatbotInitialMessage] = useState<string>('');
 
-  // Privacy Policy Modal state
+  // Privacy Policy & Legal Modal state
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalModalTab>('privacy');
+
+  const openLegalModal = (tab: LegalModalTab = 'privacy') => {
+    setLegalModalTab(tab);
+    setIsPrivacyModalOpen(true);
+  };
 
   const handleOpenChatbot = (treatmentTitle?: string, userMessage?: string) => {
     const fallbackConsult = tr.tratamentosSection.items['Medicina dentária geral']?.title || 'Consulta';
@@ -3050,127 +3075,118 @@ export default function App() {
               </div>
             </div>
 
-            {/* NIVEL 2: Directorio Estructurado en 4 Columnas Armónicas */}
+            {/* NIVEL 2: Directorio Editorial en 4 Columnas Equilibradas (incluye Menú Legal Propio) */}
             <div className="py-12 sm:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-y-10 sm:gap-x-8 lg:gap-x-10 text-xs">
-              {/* Columna 1: Dirección & Cómo llegar */}
-              <div className="lg:col-span-3 flex flex-col justify-between space-y-5">
-                <div className="space-y-3.5">
+              {/* Columna 1: Morada & Horário Clínico */}
+              <div className="lg:col-span-3 space-y-6">
+                <div className="space-y-2.5">
                   <p className="eyebrow text-muted flex items-center gap-2">
                     <MapPin size={13} strokeWidth={1.8} className="text-clinic-navy shrink-0" />
                     <span>{tr.footer.visitEyebrow}</span>
                   </p>
-                  <div className="space-y-1 text-[13.5px] leading-relaxed">
-                    <p className="font-sans text-base text-ink font-semibold leading-snug">
+                  <div className="space-y-1 text-[13px] leading-relaxed">
+                    <p className="font-sans text-[15px] text-ink font-semibold leading-snug">
                       Estrada de Moscavide N 32C
                     </p>
                     <p className="text-muted">1800-279 · Lisboa, Portugal</p>
                   </div>
-                </div>
-
-                <div>
                   <a
                     href="https://www.google.com/maps/search/?api=1&query=Estrada+de+Moscavide+N+32C,+1800-279,+Lisboa"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-clinic-navy link-underline py-0.5"
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-clinic-navy link-underline pt-0.5"
                   >
                     <span>{tr.marcacao.openGoogleMaps.replace(/\s*↗$/, '')}</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} />
+                    <ArrowUpRight size={12} strokeWidth={1.8} />
                   </a>
                 </div>
-              </div>
 
-              {/* Columna 2: Horario Clínico */}
-              <div className="lg:col-span-3 space-y-3.5">
-                <p className="eyebrow text-muted flex items-center gap-2">
-                  <Clock size={13} strokeWidth={1.8} className="text-clinic-navy shrink-0" />
-                  <span>{tr.footer.hoursTitle.replace(/:$/, '')}</span>
-                </p>
-
-                <div className="divide-y divide-rule/70 border-y border-rule/70 text-[12.5px]">
-                  <div className="py-2.5 text-ink leading-relaxed">
-                    {tr.footer.hoursWeekdays}
-                  </div>
-                  <div className="py-2.5 text-ink leading-relaxed">
-                    {tr.footer.hoursSaturday}
+                <div className="pt-4 border-t border-rule/70 space-y-2">
+                  <p className="eyebrow text-muted flex items-center gap-2">
+                    <Clock size={13} strokeWidth={1.8} className="text-clinic-navy shrink-0" />
+                    <span>{tr.footer.hoursTitle.replace(/:$/, '')}</span>
+                  </p>
+                  <div className="space-y-1 text-[12.5px] text-ink/90 leading-relaxed tabular-nums">
+                    <p>{tr.footer.hoursWeekdays}</p>
+                    <p className="text-muted">{tr.footer.hoursSaturday}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Columna 3: Canales de Contacto Directo */}
-              <div className="sm:col-span-2 lg:col-span-4 space-y-4">
+              {/* Columna 2: Contactos Diretos */}
+              <div className="lg:col-span-3 space-y-3.5">
                 <p className="eyebrow text-muted flex items-center gap-2">
                   <Phone size={13} strokeWidth={1.8} className="text-clinic-navy shrink-0" />
                   <span>{tr.footer.contactsEyebrow}</span>
                 </p>
 
-                <div className="p-4 sm:p-5 rounded-2xl bg-paper/80 border border-rule/80 space-y-4 shadow-[0_2px_12px_rgba(30,34,88,0.03)]">
-                  {/* Línea principal destacada */}
-                  <div className="pb-3.5 border-b border-rule/70">
-                    <p className="text-[10.5px] uppercase tracking-[0.08em] font-semibold text-muted mb-1">
+                <div className="p-4 rounded-2xl bg-paper/80 border border-rule/80 space-y-3 shadow-[0_2px_12px_rgba(30,34,88,0.03)]">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-rule/60">
+                    <span className="text-[11px] font-medium text-muted">
                       {tr.footer.customerSupport}
-                    </p>
+                    </span>
                     <a
                       href="tel:+351300601645"
-                      className="font-sans text-lg sm:text-xl font-semibold text-clinic-navy hover:text-ink transition-colors tabular-nums leading-tight inline-block"
+                      className="font-sans text-[15px] font-semibold text-clinic-navy hover:text-ink transition-colors tabular-nums"
                     >
                       300 601 645
                     </a>
-                    <p className="text-[11px] text-muted mt-0.5 leading-snug">
-                      {tr.footer.customerSupportNote}
-                    </p>
                   </div>
 
-                  {/* Recepción + WhatsApp en paralelo */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <p className="text-[10.5px] uppercase tracking-[0.08em] font-semibold text-muted mb-0.5">
-                        {tr.footer.reception}
-                      </p>
-                      <a
-                        href="tel:+351211350066"
-                        className="text-[13px] font-semibold text-ink hover:text-clinic-navy transition-colors tabular-nums"
-                      >
-                        211 350 066
-                      </a>
-                    </div>
-
-                    <div>
-                      <p className="text-[10.5px] uppercase tracking-[0.08em] font-semibold text-muted mb-0.5 flex items-center gap-1">
-                        <MessageCircle size={11} strokeWidth={2} className="text-clinic-navy" />
-                        <span>WhatsApp</span>
-                      </p>
-                      <a
-                        href="https://wa.me/351912907024"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[13px] font-semibold text-ink hover:text-clinic-navy transition-colors tabular-nums"
-                      >
-                        +351 912 907 024
-                      </a>
-                    </div>
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-rule/60">
+                    <span className="text-[11px] font-medium text-muted">
+                      {tr.footer.reception}
+                    </span>
+                    <a
+                      href="tel:+351211350066"
+                      className="text-[13px] font-semibold text-ink hover:text-clinic-navy transition-colors tabular-nums"
+                    >
+                      211 350 066
+                    </a>
                   </div>
 
-                  {/* Correo electrónico */}
-                  <div className="pt-3 border-t border-rule/70 flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] uppercase tracking-[0.08em] font-semibold text-muted flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-rule/60">
+                    <span className="text-[11px] font-medium text-muted flex items-center gap-1">
+                      <MessageCircle size={11} strokeWidth={2} className="text-clinic-navy" />
+                      <span>WhatsApp</span>
+                    </span>
+                    <a
+                      href="https://wa.me/351912907024"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[13px] font-semibold text-ink hover:text-clinic-navy transition-colors tabular-nums"
+                    >
+                      +351 912 907 024
+                    </a>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[11px] font-medium text-muted flex items-center gap-1 shrink-0">
                       <Mail size={11} strokeWidth={2} className="text-clinic-navy" />
-                      <span>{tr.footer.email}</span>
+                      <span>E-mail</span>
                     </span>
                     <a
                       href="mailto:clinicasmod@gmail.com"
-                      className="text-[12.5px] font-medium text-clinic-navy link-underline truncate"
+                      className="text-[12px] font-medium text-clinic-navy link-underline truncate"
                     >
                       clinicasmod@gmail.com
                     </a>
                   </div>
+
+                  <p className="pt-2 border-t border-rule/50 text-[10px] text-muted/80 leading-snug tabular-nums">
+                    {locale === 'es'
+                      ? '* Red fija nacional (211 / 300) · Red móvil nacional (912) — DL 59/2021.'
+                      : locale === 'en'
+                        ? '* National fixed network (211 / 300) · Mobile network (912) — DL 59/2021.'
+                        : '* Chamada rede fixa nacional (211 / 300) · Rede móvel (912) — DL 59/2021.'}
+                  </p>
                 </div>
               </div>
 
-              {/* Columna 4: Índice de Navegación */}
-              <div className="lg:col-span-2 space-y-3.5">
+              {/* Columna 3: Navegação & Área do Paciente */}
+              <div className="lg:col-span-3 space-y-3.5">
                 <p className="eyebrow text-muted">{tr.footer.navigationEyebrow}</p>
-                <ul className="grid grid-cols-2 sm:grid-cols-1 gap-y-2.5 gap-x-4 text-[13px] text-ink">
+                <ul className="space-y-2 text-[13px] text-ink">
                   <li>
                     <a href="#primeira-consulta" className="link-underline py-0.5 inline-block">
                       {tr.nav.primeiraConsulta}
@@ -3204,7 +3220,7 @@ export default function App() {
                       {tr.footer.navMarcacao}
                     </a>
                   </li>
-                  <li>
+                  <li className="pt-1">
                     <a
                       href="/cuidados-pos-operatorios"
                       onClick={handleDownloadPostOpPdf}
@@ -3217,72 +3233,106 @@ export default function App() {
                   </li>
                 </ul>
               </div>
+
+              {/* Columna 4: Menu Legal & Regulamentação (ERS / OMD / RGPD / RAL) */}
+              <div className="lg:col-span-3 space-y-3.5">
+                <p className="eyebrow text-muted">
+                  {locale === 'es'
+                    ? 'LEGAL Y NORMATIVA'
+                    : locale === 'en'
+                      ? 'LEGAL & REGULATION'
+                      : 'LEGAL & REGULAMENTAÇÃO'}
+                </p>
+
+                {/* Ficha regulatória compacta e limpa */}
+                <div className="rounded-xl bg-paper/65 border border-rule/70 px-3.5 py-2.5 text-[11px] text-muted space-y-1 tabular-nums">
+                  <p className="text-ink font-medium">
+                    Dra. Ana Duarte Mata · <span className="text-clinic-navy font-semibold">OMD 7720</span>
+                  </p>
+                  <p>Sisos &amp; Sorrisos, Lda. · NIF 513863303</p>
+                  <p>Registo ERS (DL 238/2015) · RAL: CACCL</p>
+                </div>
+
+                {/* Menu vertical de links legais */}
+                <ul className="space-y-1.5 text-[12.5px] text-ink pt-0.5">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => openLegalModal('privacy')}
+                      className="link-underline py-0.5 hover:text-clinic-navy transition cursor-pointer text-left"
+                    >
+                      {locale === 'es'
+                        ? 'Política de Privacidad (RGPD)'
+                        : locale === 'en'
+                          ? 'Privacy Policy (GDPR)'
+                          : 'Política de Privacidade (RGPD)'}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => openLegalModal('terms')}
+                      className="link-underline py-0.5 hover:text-clinic-navy transition cursor-pointer text-left"
+                    >
+                      {locale === 'es'
+                        ? 'Términos y Normativa ERS/OMD'
+                        : locale === 'en'
+                          ? 'Terms & ERS/OMD Regulation'
+                          : 'Termos, Condições & ERS/OMD'}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setShowCookieBanner(true)}
+                      className="link-underline py-0.5 hover:text-clinic-navy transition cursor-pointer text-left"
+                    >
+                      {locale === 'es'
+                        ? 'Preferencias de Cookies'
+                        : locale === 'en'
+                          ? 'Cookie Preferences'
+                          : 'Preferências de Cookies'}
+                    </button>
+                  </li>
+                  <li>
+                    <a
+                      href="https://www.livroreclamacoes.pt"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 link-underline py-0.5 hover:text-clinic-navy transition"
+                    >
+                      <span>{tr.footer.complaintsBook}</span>
+                      <ArrowUpRight size={11} strokeWidth={1.8} />
+                    </a>
+                  </li>
+                </ul>
+              </div>
             </div>
           </ModularReveal>
 
-          {/* NIVEL 3: Barra Legal & Regulatoria Portugal (OMD / ERS) */}
-          <div className="border-t border-rule pt-6 sm:pt-8 text-[11.5px] text-muted space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <p className="leading-relaxed text-ink/80">{tr.footer.legalClinicLine}</p>
+          {/* NIVEL 3: Barra Inferior Minimalista (Copyright + Voltar ao topo) */}
+          <div className="border-t border-rule pt-6 flex items-center justify-between gap-4 pr-14 sm:pr-16">
+            <p className="text-[11px] text-muted/90">{tr.footer.copyright}</p>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 shrink-0">
-                <a
-                  href="/cuidados-pos-operatorios"
-                  onClick={handleDownloadPostOpPdf}
-                  download="Cuidados-Pos-Operatorios-Clinica-Santa-Maria-dos-Olivais.pdf"
-                  className="inline-flex items-center gap-1 link-underline py-0.5 text-clinic-navy font-medium hover:text-ink transition"
-                >
-                  <span>{postOpPdfLabel}</span>
-                  <ArrowUpRight size={12} strokeWidth={1.8} />
-                </a>
-                <span aria-hidden="true" className="hidden sm:inline text-rule">
-                  ·
-                </span>
-                <a
-                  href="https://www.livroreclamacoes.pt"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 link-underline py-0.5 hover:text-ink transition"
-                >
-                  <span>{tr.footer.complaintsBook}</span>
-                  <ArrowUpRight size={12} strokeWidth={1.8} />
-                </a>
-                <span aria-hidden="true" className="hidden sm:inline text-rule">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsPrivacyModalOpen(true)}
-                  className="link-underline py-0.5 hover:text-ink transition cursor-pointer text-left"
-                >
-                  {tr.footer.privacyPolicy}
-                </button>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-rule/50 flex items-center justify-between gap-4 pr-14 sm:pr-16">
-              <p className="text-[11px] text-muted/90">{tr.footer.copyright}</p>
-
-              <a
-                href="#top"
-                aria-label={
-                  locale === 'es'
-                    ? 'Volver arriba'
-                    : locale === 'en'
-                      ? 'Back to top'
-                      : locale === 'fr'
-                        ? 'Retour en haut'
-                        : locale === 'de'
-                          ? 'Nach oben'
-                          : locale === 'it'
-                            ? 'Torna su'
-                            : 'Voltar ao topo'
-                }
-                className="w-9 h-9 rounded-full border border-rule bg-paper/80 hover:bg-clinic-navy text-ink hover:text-white transition-colors duration-200 flex items-center justify-center shrink-0 shadow-xs"
-              >
-                <ArrowUp size={14} strokeWidth={2} />
-              </a>
-            </div>
+            <a
+              href="#top"
+              aria-label={
+                locale === 'es'
+                  ? 'Volver arriba'
+                  : locale === 'en'
+                    ? 'Back to top'
+                    : locale === 'fr'
+                      ? 'Retour en haut'
+                      : locale === 'de'
+                        ? 'Nach oben'
+                        : locale === 'it'
+                          ? 'Torna su'
+                          : 'Voltar ao topo'
+              }
+              className="w-9 h-9 rounded-full border border-rule bg-paper/80 hover:bg-clinic-navy text-ink hover:text-white transition-colors duration-200 flex items-center justify-center shrink-0 shadow-xs"
+            >
+              <ArrowUp size={14} strokeWidth={2} />
+            </a>
           </div>
         </div>
       </footer>
@@ -3322,12 +3372,174 @@ export default function App() {
         }}
       />
 
-      {/* Política de Privacidade & Sigilo Médico-Dentário */}
+      {/* Política de Privacidade, Termos Legais & Sigilo Médico-Dentário */}
       <PrivacyPolicyModal
         isOpen={isPrivacyModalOpen}
         onClose={() => setIsPrivacyModalOpen(false)}
         locale={locale}
+        initialTab={legalModalTab}
       />
+
+      {/* Aviso de Cookies RGPD / ePrivacy (Google Consent Mode v2 & Meta Pixel) */}
+      {showCookieBanner && (
+        <div
+          role="region"
+          aria-label="Aviso de cookies e privacidade"
+          className="fixed bottom-3 left-3 right-20 sm:right-auto sm:bottom-5 sm:left-5 z-[95] sm:max-w-md rounded-2xl bg-paper/95 backdrop-blur-xl border border-rule shadow-[0_14px_40px_rgba(20,22,26,0.22)] p-4 sm:p-5 text-ink animate-fade-in-up"
+        >
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[11px] uppercase tracking-[0.12em] font-semibold text-clinic-navy">
+                {locale === 'es'
+                  ? 'Privacidad y Cookies (RGPD)'
+                  : locale === 'en'
+                    ? 'Privacy & Cookies (GDPR)'
+                    : 'Privacidade e Cookies (RGPD)'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  rejectOptionalCookies();
+                  setShowCookieBanner(false);
+                }}
+                aria-label="Fechar aviso de cookies"
+                className="text-xs text-muted hover:text-ink cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-[11.5px] sm:text-xs text-muted leading-relaxed">
+              {locale === 'es'
+                ? 'Utilizamos cookies esenciales para el funcionamiento web y, con tu permiso, cookies analíticas (Google Consent Mode v2) para mejorar tu experiencia clínica.'
+                : locale === 'en'
+                  ? 'We use essential cookies and, with your consent, analytics cookies (Google Consent Mode v2) to improve your experience.'
+                  : 'Utilizamos cookies essenciais e, mediante o seu consentimento, cookies analíticos (Google Consent Mode v2) para melhorar a sua experiência.'}{' '}
+              <button
+                type="button"
+                onClick={() => openLegalModal('privacy')}
+                className="underline text-clinic-navy font-medium cursor-pointer"
+              >
+                {locale === 'es' ? 'Ver política' : locale === 'en' ? 'View policy' : 'Ver política'}
+              </button>
+              .
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <LiquidButton
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  acceptCookies();
+                  setShowCookieBanner(false);
+                }}
+                className="!px-4 !py-2 !text-[11.5px] !font-semibold cursor-pointer"
+              >
+                <span>
+                  {locale === 'es' ? 'Aceptar todas' : locale === 'en' ? 'Accept all' : 'Aceitar todos'}
+                </span>
+              </LiquidButton>
+              <LiquidButton
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  rejectOptionalCookies();
+                  setShowCookieBanner(false);
+                }}
+                className="!px-3.5 !py-2 !text-[11.5px] !font-medium text-ink cursor-pointer"
+              >
+                <span>
+                  {locale === 'es'
+                    ? 'Solo esenciales'
+                    : locale === 'en'
+                      ? 'Essential only'
+                      : 'Apenas essenciais'}
+                </span>
+              </LiquidButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Página / Vista 404 Própria quando o utilizador acede a um URL inexistente */}
+      {is404ModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="not-found-modal-title"
+          className="fixed inset-0 z-[125] flex items-center justify-center p-4 sm:p-6 bg-ink/75 backdrop-blur-md animate-fade-in"
+          onClick={() => {
+            setIs404ModalOpen(false);
+            try {
+              window.history.replaceState({}, '', '/');
+            } catch {
+              // Ignore
+            }
+          }}
+        >
+          <div
+            className="relative w-full max-w-lg bg-paper text-ink rounded-3xl border border-rule shadow-[0_28px_80px_rgba(0,0,0,0.45)] p-6 sm:p-8 text-center space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="inline-block px-3.5 py-1 rounded-full bg-clinic-navy/10 text-clinic-navy text-[11px] font-semibold uppercase tracking-[0.14em]">
+              Erro 404 · Página Não Encontrada
+            </span>
+            <h2
+              id="not-found-modal-title"
+              className="font-serif text-2xl sm:text-3xl text-ink font-normal leading-tight"
+            >
+              {locale === 'es'
+                ? 'No hemos encontrado la página solicitada'
+                : locale === 'en'
+                  ? 'We could not find the requested page'
+                  : 'Não encontrámos o endereço solicitado'}
+            </h2>
+            <p className="text-xs sm:text-sm text-muted leading-relaxed">
+              {locale === 'es'
+                ? `La ruta "${notFoundPath}" no existe o ha cambiado. Puedes volver a la página principal de la Clínica Santa Maria dos Olivais o agendar tu consulta directamente.`
+                : locale === 'en'
+                  ? `The path "${notFoundPath}" does not exist. You can return to the Clínica Santa Maria dos Olivais homepage or book your appointment directly.`
+                  : `O endereço "${notFoundPath}" não existe ou foi atualizado. Pode regressar à página principal da Clínica Santa Maria dos Olivais ou agendar a sua consulta.`}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <LiquidButton
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setIs404ModalOpen(false);
+                  try {
+                    window.history.replaceState({}, '', '/');
+                  } catch {
+                    // Ignore
+                  }
+                }}
+                className="!px-5 !py-2.5 !text-xs !font-semibold cursor-pointer"
+              >
+                <span>
+                  {locale === 'es' ? 'Ir al inicio' : locale === 'en' ? 'Go to homepage' : 'Voltar ao início'}
+                </span>
+              </LiquidButton>
+              <LiquidButton
+                type="button"
+                variant="lime"
+                onClick={() => {
+                  setIs404ModalOpen(false);
+                  try {
+                    window.history.replaceState({}, '', '/#marcacao');
+                  } catch {
+                    // Ignore
+                  }
+                  const el = document.getElementById('marcacao');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="!px-5 !py-2.5 !text-xs !font-semibold cursor-pointer"
+              >
+                <span>
+                  {locale === 'es' ? 'Agendar consulta' : locale === 'en' ? 'Book appointment' : 'Agendar consulta'}
+                </span>
+              </LiquidButton>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Documento Oficial de Cuidados Pós-Operatórios (/cuidados-pos-operatorios) */}
       {isPostOpModalOpen && (

@@ -111,6 +111,7 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [rgpdConsent, setRgpdConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -133,6 +134,12 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    // Proteção anti-spam Honeypot contra bots automatizados
+    if (honeypot.trim() !== "") {
+      setStep(4);
+      return;
+    }
 
     const cleanPhone = phone.replace(/\D/g, "");
     if (!name.trim() || cleanPhone.length < 9) {
@@ -513,6 +520,20 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@email.pt"
               className="w-full rounded-xl border border-rule bg-white px-3.5 py-2.5 text-xs sm:text-sm text-ink placeholder:text-muted/50 focus:border-clinic-navy focus:outline-none transition-colors"
+            />
+          </div>
+
+          {/* Campo Honeypot invisível para proteção anti-spam */}
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="csmo-website-hp">Website</label>
+            <input
+              id="csmo-website-hp"
+              type="text"
+              name="website_hp"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
             />
           </div>
 

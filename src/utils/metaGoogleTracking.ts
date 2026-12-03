@@ -232,6 +232,7 @@ export function acceptCookies(): void {
 
   try {
     window.localStorage.setItem('cookie_consent_accepted', 'true');
+    window.localStorage.setItem('cookie_consent_decided', 'true');
   } catch {
     // Silencioso
   }
@@ -257,3 +258,39 @@ export function acceptCookies(): void {
     // Silencioso
   }
 }
+
+/**
+ * Mantiene únicamente las cookies técnicas esenciales (RGPD / CNPD), revocando cookies analíticas y publicitarias.
+ */
+export function rejectOptionalCookies(): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem('cookie_consent_accepted', 'false');
+    window.localStorage.setItem('cookie_consent_decided', 'true');
+  } catch {
+    // Silencioso
+  }
+
+  try {
+    if (typeof window.gtag === 'function') {
+      window.gtag('consent', 'update', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'denied',
+      });
+    }
+  } catch {
+    // Silencioso
+  }
+
+  try {
+    if (typeof window.fbq === 'function') {
+      window.fbq('consent', 'revoke');
+    }
+  } catch {
+    // Silencioso
+  }
+}
+
