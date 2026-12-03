@@ -139,23 +139,18 @@ export function initChatWidgetLiquidGlassTheme(): void {
     #lc_text-widget--btn,
     [class*="bubble"],
     [class*="launcher"] {
-      background: linear-gradient(135deg, rgba(0, 122, 255, 0.65) 0%, rgba(10, 132, 255, 0.38) 55%, rgba(94, 92, 230, 0.55) 100%) !important;
-      backdrop-filter: blur(28px) saturate(190%) brightness(1.06) !important;
-      -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.06) !important;
-      box-shadow:
-        0 10px 28px -4px rgba(0, 122, 255, 0.45),
-        0 2px 8px -1px rgba(0, 0, 0, 0.2),
-        inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
-        inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4),
-        inset 0 0 16px 0 rgba(255, 255, 255, 0.25) !important;
-      border: 1.2px solid rgba(255, 255, 255, 0.65) !important;
-      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease !important;
+      background: rgba(255, 255, 255, 0.16) !important;
+      backdrop-filter: blur(8px) !important;
+      -webkit-backdrop-filter: blur(8px) !important;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22) !important;
+      border: 1px solid rgba(255, 255, 255, 0.28) !important;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease !important;
     }
     button:hover,
     .lc_text-widget--bubble:hover,
     .lc_text-widget--btn:hover {
-      transform: translateY(-2px) scale(1.03) !important;
-      filter: brightness(1.1) !important;
+      transform: translateY(-2px) !important;
+      background: rgba(255, 255, 255, 0.24) !important;
     }
   `;
 
@@ -173,19 +168,11 @@ export function initChatWidgetLiquidGlassTheme(): void {
     ) as HTMLElement | null;
     if (lightLauncher && !lightLauncher.dataset.liquidStyled) {
       lightLauncher.dataset.liquidStyled = 'true';
-      lightLauncher.style.setProperty(
-        'background',
-        'linear-gradient(135deg, rgba(0, 122, 255, 0.65) 0%, rgba(10, 132, 255, 0.38) 55%, rgba(94, 92, 230, 0.55) 100%)',
-        'important'
-      );
-      lightLauncher.style.setProperty('backdrop-filter', 'blur(28px) saturate(190%) brightness(1.06)', 'important');
-      lightLauncher.style.setProperty('-webkit-backdrop-filter', 'blur(28px) saturate(190%) brightness(1.06)', 'important');
-      lightLauncher.style.setProperty(
-        'box-shadow',
-        '0 10px 28px -4px rgba(0, 122, 255, 0.45), 0 2px 8px -1px rgba(0, 0, 0, 0.2), inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4), inset 0 0 16px 0 rgba(255, 255, 255, 0.25)',
-        'important'
-      );
-      lightLauncher.style.setProperty('border', '1.2px solid rgba(255, 255, 255, 0.65)', 'important');
+      lightLauncher.style.setProperty('background', 'rgba(255, 255, 255, 0.16)', 'important');
+      lightLauncher.style.setProperty('backdrop-filter', 'blur(8px)', 'important');
+      lightLauncher.style.setProperty('-webkit-backdrop-filter', 'blur(8px)', 'important');
+      lightLauncher.style.setProperty('box-shadow', '0 12px 28px rgba(0, 0, 0, 0.22)', 'important');
+      lightLauncher.style.setProperty('border', '1px solid rgba(255, 255, 255, 0.28)', 'important');
     }
   };
 

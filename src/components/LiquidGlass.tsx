@@ -1,5 +1,49 @@
 import React, { useRef, useState } from 'react';
 
+export interface LiquidGlassProps
+  extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
+  withScene?: boolean;
+  cardClassName?: string;
+}
+
+export function LiquidGlass({
+  title = 'Liquid Glass',
+  description = 'Tarjeta con desenfoque y refracción suave.',
+  children,
+  withScene = false,
+  className = '',
+  cardClassName = '',
+  ...props
+}: LiquidGlassProps) {
+  const card = (
+    <article
+      className={`liquid-glass-card ${cardClassName} ${!withScene ? className : ''}`.trim()}
+      {...(!withScene ? props : {})}
+    >
+      {title !== null && title !== undefined && title !== '' && <h2>{title}</h2>}
+      {description !== null && description !== undefined && description !== '' && (
+        <p>{description}</p>
+      )}
+      {children}
+    </article>
+  );
+
+  if (withScene) {
+    return (
+      <section className={`liquid-glass-scene ${className}`.trim()} {...props}>
+        {card}
+      </section>
+    );
+  }
+
+  return card;
+}
+
+export default LiquidGlass;
+
 export interface LiquidButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'lime';
   href?: string;
@@ -45,7 +89,7 @@ export const LiquidButton = ({
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        background: `radial-gradient(circle 80px at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.48), transparent 100%)`,
+        background: `radial-gradient(circle 80px at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.38), transparent 100%)`,
         opacity: glare.opacity,
         transition: 'opacity 0.25s ease',
         zIndex: 1,
@@ -56,7 +100,15 @@ export const LiquidButton = ({
   const innerContent = (
     <>
       {glareElement}
-      <span style={{ position: 'relative', zIndex: 3, display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+      <span
+        style={{
+          position: 'relative',
+          zIndex: 3,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+        }}
+      >
         {children}
       </span>
     </>
@@ -72,7 +124,7 @@ export const LiquidButton = ({
         onClick={onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className={`${baseClass} ${className}`}
+        className={`${baseClass} ${className}`.trim()}
       >
         {innerContent}
       </a>
@@ -85,7 +137,7 @@ export const LiquidButton = ({
       onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`${baseClass} ${className}`}
+      className={`${baseClass} ${className}`.trim()}
       {...props}
     >
       {innerContent}
@@ -99,7 +151,7 @@ export const LiquidCard = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => {
   return (
-    <div className={`liquid-card ${className}`} {...props}>
+    <div className={`liquid-card ${className}`.trim()} {...props}>
       <div style={{ position: 'relative', zIndex: 3 }} className="h-full">
         {children}
       </div>

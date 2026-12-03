@@ -169,7 +169,55 @@
 
       fbq('set', 'autoConfig', false, '1754959305395666');
       fbq('init', '1754959305395666');
-      fbq('track', 'PageView');
+
+      (function () {
+        var DEFAULT_DOMAIN = 'https://www.clinicadentariasantamariadosolivais.pt';
+        function getCanonicalEventSourceUrl() {
+          try {
+            var host = (window.location && window.location.hostname) || '';
+            var path = (window.location && window.location.pathname) || '/';
+            if (host.indexOf('clinicadentariasantamariadosolivais.pt') !== -1 || host.indexOf('clinicasantamariadosolivais.pt') !== -1) {
+              return window.location.origin + path;
+            }
+            return DEFAULT_DOMAIN + path;
+          } catch (e) {
+            return DEFAULT_DOMAIN + '/';
+          }
+        }
+
+        window.__getCanonicalEventSourceUrl = getCanonicalEventSourceUrl;
+
+        var rawFbq = window.fbq;
+        if (typeof rawFbq === 'function' && !rawFbq.__wrappedForEventSourceUrl) {
+          var wrappedFbq = function () {
+            var args = Array.prototype.slice.call(arguments);
+            var cmd = args[0];
+            var sourceUrl = getCanonicalEventSourceUrl();
+            if (cmd === 'track' || cmd === 'trackCustom') {
+              var params = args[2] && typeof args[2] === 'object' ? Object.assign({}, args[2]) : {};
+              if (!params.event_source_url) params.event_source_url = sourceUrl;
+              if (!params.action_source) params.action_source = 'website';
+              args[2] = params;
+            } else if (cmd === 'trackSingle' || cmd === 'trackSingleCustom') {
+              var singleParams = args[3] && typeof args[3] === 'object' ? Object.assign({}, args[3]) : {};
+              if (!singleParams.event_source_url) singleParams.event_source_url = sourceUrl;
+              if (!singleParams.action_source) singleParams.action_source = 'website';
+              args[3] = singleParams;
+            }
+            return rawFbq.apply(this, args);
+          };
+          Object.keys(rawFbq).forEach(function (k) {
+            wrappedFbq[k] = rawFbq[k];
+          });
+          wrappedFbq.__wrappedForEventSourceUrl = true;
+          window.fbq = wrappedFbq;
+        }
+
+        fbq('track', 'PageView', {
+          event_source_url: getCanonicalEventSourceUrl(),
+          action_source: 'website'
+        });
+      })();
     </script>
 
     <!-- Schema.org Structured Data (GEO / AISO for ChatGPT, Gemini, Perplexity & Google Rich Snippets) -->
@@ -386,12 +434,112 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
 
-    <!-- GoHighLevel AI Chat Widget - Clínica Santa Maria dos Olivais -->
+    <!-- GoHighLevel AI Chat Widget (Solo Texto) - Clínica Santa Maria dos Olivais -->
     <script
       src="https://widgets.leadconnectorhq.com/loader.js"
       data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js"
-      data-widget-id="6b105cce2c9d71b9e1e85ab3"
+      data-widget-id="6aecef46ce7c96a75adc3f9a"
       data-source="WEB_USER"
     ></script>
+    <script>
+      (function () {
+        var STYLE_ID = 'ios27-liquid-glass-ghl-style';
+        var LIQUID_CSS = [
+          '.lc_text-widget--btn, button.lc_text-widget--btn, .lc_text-widget--bubble, #lc_text-widget--btn {',
+          '  position: fixed !important;',
+          '  background: linear-gradient(135deg, rgba(0, 122, 255, 0.65) 0%, rgba(10, 132, 255, 0.38) 55%, rgba(94, 92, 230, 0.55) 100%) !important;',
+          '  background-color: transparent !important;',
+          '  backdrop-filter: blur(28px) saturate(190%) brightness(1.06) !important;',
+          '  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.06) !important;',
+          '  border: 1.2px solid rgba(255, 255, 255, 0.72) !important;',
+          '  box-shadow: 0 10px 28px -4px rgba(0, 122, 255, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.2), inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4), inset 0 0 18px 0 rgba(255, 255, 255, 0.28) !important;',
+          '  color: #ffffff !important;',
+          '  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease !important;',
+          '}',
+          '.lc_text-widget--bubble.inline, #lc_text-widget--btn.inline {',
+          '  position: absolute !important;',
+          '}',
+          '@media (max-width: 767px) {',
+          '  #lc_text-widget:not(.lc_text-widget--mobile), .lc_text-widget:not(.lc_text-widget--mobile) {',
+          '    right: 12px !important;',
+          '    bottom: 12px !important;',
+          '  }',
+          '  .lc_text-widget--bubble:not(.inline), #lc_text-widget--btn:not(.inline), button.lc_text-widget--btn:not(.inline) {',
+          '    right: 12px !important;',
+          '    bottom: 12px !important;',
+          '  }',
+          '}',
+          '.lc_text-widget--btn:hover, button.lc_text-widget--btn:hover, .lc_text-widget--bubble:hover {',
+          '  transform: translateY(-2px) scale(1.04) !important;',
+          '  filter: brightness(1.12) !important;',
+          '  box-shadow: 0 16px 36px -4px rgba(0, 122, 255, 0.6), 0 6px 14px -2px rgba(0, 0, 0, 0.25), inset 0 2px 2px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.3), inset 0 0 24px 0 rgba(255, 255, 255, 0.4) !important;',
+          '}',
+          '.lc_text-widget--btn:active, button.lc_text-widget--btn:active, .lc_text-widget--bubble:active {',
+          '  transform: translateY(0px) scale(0.96) !important;',
+          '}'
+        ].join('\n');
+
+        function styleShadowRoot(root) {
+          if (!root) return;
+          var styleEl = root.getElementById ? root.getElementById(STYLE_ID) : root.querySelector('#' + STYLE_ID);
+          if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.id = STYLE_ID;
+            styleEl.textContent = LIQUID_CSS;
+            root.appendChild(styleEl);
+          }
+
+          var btns = root.querySelectorAll(
+            '.lc_text-widget--btn, button.lc_text-widget--btn, .lc_text-widget--bubble, #lc_text-widget--btn'
+          );
+          btns.forEach(function (btn) {
+            if (btn.getAttribute('data-liquid-styled') === '1') return;
+            btn.setAttribute('data-liquid-styled', '1');
+            btn.style.setProperty(
+              'background',
+              'linear-gradient(135deg, rgba(0, 122, 255, 0.65) 0%, rgba(10, 132, 255, 0.38) 55%, rgba(94, 92, 230, 0.55) 100%)',
+              'important'
+            );
+            btn.style.setProperty('background-color', 'transparent', 'important');
+            btn.style.setProperty('backdrop-filter', 'blur(28px) saturate(190%) brightness(1.06)', 'important');
+            btn.style.setProperty('-webkit-backdrop-filter', 'blur(28px) saturate(190%) brightness(1.06)', 'important');
+            btn.style.setProperty('border', '1.2px solid rgba(255, 255, 255, 0.72)', 'important');
+            btn.style.setProperty(
+              'box-shadow',
+              '0 10px 28px -4px rgba(0, 122, 255, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.2), inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4), inset 0 0 18px 0 rgba(255, 255, 255, 0.28)',
+              'important'
+            );
+          });
+        }
+
+        function applyLiquidGlassToWidget() {
+          var widgets = document.querySelectorAll('chat-widget');
+          widgets.forEach(function (widget) {
+            var root = widget.shadowRoot;
+            if (root) {
+              styleShadowRoot(root);
+              if (!widget.__liquidShadowObserved) {
+                widget.__liquidShadowObserved = true;
+                var shadowObs = new MutationObserver(function () {
+                  styleShadowRoot(root);
+                });
+                shadowObs.observe(root, { childList: true, subtree: true });
+              }
+            }
+          });
+        }
+
+        var observer = new MutationObserver(function () {
+          applyLiquidGlassToWidget();
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+        window.addEventListener('load', function () {
+          applyLiquidGlassToWidget();
+          setTimeout(applyLiquidGlassToWidget, 600);
+          setTimeout(applyLiquidGlassToWidget, 1800);
+          setTimeout(applyLiquidGlassToWidget, 3500);
+        });
+      })();
+    </script>
   </body>
 </html>

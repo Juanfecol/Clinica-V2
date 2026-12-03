@@ -56,6 +56,12 @@
     rgba(255, 255, 255, 0.07) 50%,
     rgba(255, 255, 255, 0.14) 100%
   );
+  --glass-bg-hover: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
   --glass-bg-primary: linear-gradient(
     135deg,
     rgba(0, 122, 255, 0.65) 0%,
@@ -94,14 +100,14 @@ body {
   padding: 0;
 }
 
-/* Custom editorial layout classes */
+/* Custom editorial layout classes (100svh evita saltos y reencuadres en navegadores móviles) */
 .h-viewport-l {
+  height: 100vh;
   height: 100svh;
-  height: 100dvh;
 }
 .h-viewport-s {
+  height: 100vh;
   height: 100svh;
-  height: 100dvh;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -489,7 +495,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
-/* --- BOTONES SECUNDARIOS LIQUID GLASS (Cristal Puro iOS 27) --- */
+/* --- BOTONES SECUNDARIOS LIQUID GLASS (Apple iOS 27 Original) --- */
 .liquid-btn {
   position: relative;
   display: inline-flex;
@@ -503,14 +509,14 @@ body {
   background: var(--glass-bg-base);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-shadow-sm) !important;
-  border: none;
+  box-shadow: var(--glass-shadow-sm);
+  border: none !important;
   cursor: pointer;
   overflow: hidden;
   user-select: none;
   text-decoration: none;
   color: inherit;
-  transition:
+  transition: 
     transform 0.4s var(--spring-easing),
     box-shadow 0.4s var(--spring-easing),
     background 0.3s ease,
@@ -519,12 +525,14 @@ body {
 
 .liquid-btn:hover {
   transform: translateY(-2px) scale(1.025);
+  background: var(--glass-bg-hover);
   filter: brightness(1.08);
-  box-shadow:
-    0 14px 30px -4px rgba(0, 0, 0, 0.28),
+  box-shadow: 
+    0 12px 32px -4px rgba(0, 0, 0, 0.28),
+    0 4px 10px -1px rgba(0, 0, 0, 0.14),
     inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 2px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 18px 0 rgba(255, 255, 255, 0.22) !important;
+    inset 0 -1px 1.5px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 20px 0 rgba(255, 255, 255, 0.2) !important;
 }
 
 .liquid-btn:active {
@@ -540,7 +548,7 @@ body {
   outline-offset: 2px;
 }
 
-/* --- BOTÓN PRIMARIO LIQUID GLASS (Cristal Azul / Índigo Luminoso iOS 27) --- */
+/* --- BOTÓN PRIMARIO (AZUL/ÍNDIGO LUMINOSO iOS 27) --- */
 .liquid-btn-primary {
   position: relative;
   display: inline-flex;
@@ -555,18 +563,18 @@ body {
   background: var(--glass-bg-primary);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow:
+  border: none !important;
+  box-shadow: 
     0 10px 28px -4px rgba(0, 122, 255, 0.45),
-    0 2px 8px -1px rgba(0, 0, 0, 0.2),
-    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.8),
+    0 4px 10px -2px rgba(0, 0, 0, 0.2),
+    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
     inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4),
-    inset 0 0 16px 0 rgba(255, 255, 255, 0.25) !important;
-  border: none;
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.28) !important;
   cursor: pointer;
   overflow: hidden;
   user-select: none;
   text-decoration: none;
-  transition:
+  transition: 
     transform 0.4s var(--spring-easing),
     box-shadow 0.4s var(--spring-easing),
     filter 0.3s ease;
@@ -574,11 +582,13 @@ body {
 
 .liquid-btn-primary:hover {
   transform: translateY(-2px) scale(1.025);
-  filter: brightness(1.1);
-  box-shadow:
+  filter: brightness(1.12);
+  box-shadow: 
     0 16px 36px -4px rgba(0, 122, 255, 0.6),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95),
-    inset 0 0 22px 0 rgba(255, 255, 255, 0.35) !important;
+    0 6px 14px -2px rgba(0, 0, 0, 0.25),
+    inset 0 2px 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.3),
+    inset 0 0 24px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 .liquid-btn-primary:active {
@@ -586,7 +596,7 @@ body {
   transition-duration: 0.15s;
 }
 
-/* --- BOTÓN WHATSAPP / LIMA LIQUID GLASS (Cristal Lima Luminoso iOS 27) --- */
+/* --- BOTÓN WHATSAPP / LIMA LIQUID GLASS (Apple iOS 27 Original) --- */
 .liquid-btn-lime {
   position: relative;
   display: inline-flex;
@@ -601,23 +611,23 @@ body {
   background: linear-gradient(
     135deg,
     rgba(212, 225, 87, 0.96) 0%,
-    rgba(196, 210, 72, 0.90) 55%,
-    rgba(224, 235, 115, 0.94) 100%
+    rgba(212, 225, 87, 0.78) 55%,
+    rgba(224, 235, 115, 0.92) 100%
   ) !important;
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow:
-    0 10px 28px -4px rgba(212, 225, 87, 0.5),
-    0 2px 8px -1px rgba(0, 0, 0, 0.12),
-    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1.5px 2px 0 rgba(140, 155, 30, 0.45),
-    inset 0 0 16px 0 rgba(255, 255, 255, 0.35) !important;
-  border: none;
+  border: none !important;
+  box-shadow: 
+    0 10px 28px -4px rgba(180, 195, 45, 0.35),
+    0 4px 10px -2px rgba(0, 0, 0, 0.15),
+    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1.5px 2px 0 rgba(140, 155, 20, 0.25),
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.35) !important;
   cursor: pointer;
   overflow: hidden;
   user-select: none;
   text-decoration: none;
-  transition:
+  transition: 
     transform 0.4s var(--spring-easing),
     box-shadow 0.4s var(--spring-easing),
     filter 0.3s ease;
@@ -626,15 +636,49 @@ body {
 .liquid-btn-lime:hover {
   transform: translateY(-2px) scale(1.025);
   filter: brightness(1.06);
-  box-shadow:
-    0 16px 36px -4px rgba(212, 225, 87, 0.65),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1),
-    inset 0 0 22px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 
+    0 16px 36px -4px rgba(180, 195, 45, 0.5),
+    0 6px 14px -2px rgba(0, 0, 0, 0.2),
+    inset 0 2px 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 2px 0 rgba(140, 155, 20, 0.2),
+    inset 0 0 24px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 .liquid-btn-lime:active {
   transform: translateY(0px) scale(0.96);
   transition-duration: 0.15s;
+}
+
+/* --- BOTÓN DEL WIDGET FLOTANTE DE CHAT (Apple iOS 27 Liquid Glass) --- */
+.lc_text-widget--btn,
+button.lc_text-widget--btn,
+.lc_text-widget--bubble,
+#lc_text-widget--btn {
+  position: fixed !important;
+  background: var(--glass-bg-primary) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  border: 1.2px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    0 10px 28px -4px rgba(0, 122, 255, 0.45),
+    0 4px 10px -2px rgba(0, 0, 0, 0.2),
+    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1.5px 2px 0 rgba(0, 60, 160, 0.4),
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.28) !important;
+  transition:
+    transform 0.4s var(--spring-easing),
+    box-shadow 0.4s var(--spring-easing),
+    filter 0.3s ease !important;
+}
+
+@media (max-width: 767px) {
+  .lc_text-widget--btn:not(.inline),
+  button.lc_text-widget--btn:not(.inline),
+  .lc_text-widget--bubble:not(.inline),
+  #lc_text-widget--btn:not(.inline) {
+    right: 12px !important;
+    bottom: 12px !important;
+  }
 }
 
 /* First-Class Architectural & Clinic Photography Filter */

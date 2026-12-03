@@ -5,7 +5,8 @@ const GHL_PIPELINE_ID = 'w6AOtRMa1yb7USrRQGBh';
 const GHL_STAGE_NEW_LEAD_ID = '799faf32-5f74-48fc-9b3b-d8ac480c5700';
 const GHL_WEBHOOK_URL = 'https://services.leadconnectorhq.com/hooks/gfTxFynWnzP12lVZbIc4/webhook-trigger/2b018942-88ea-4461-8422-d8a9b5d99565';
 const META_PIXEL_ID = '1754959305395666';
-const DEFAULT_EVENT_SOURCE_URL = 'https://clinicadentariasantamariadosolivais.pt/';
+const DEFAULT_EVENT_SOURCE_URL = 'https://www.clinicadentariasantamariadosolivais.pt/';
+const DEFAULT_DOMAIN_ORIGIN = 'https://www.clinicadentariasantamariadosolivais.pt';
 
 interface AttributionInput {
   utm_source?: string;
@@ -22,14 +23,18 @@ interface AttributionInput {
   referrer?: string;
   landing_page?: string;
   event_source_url?: string;
+  action_source?: string;
 }
 
 interface GhlLeadBody {
   nome?: string;
   telefone?: string;
+  email?: string;
   tratamento?: string;
   dia?: string;
   hora?: string;
+  event_id?: string;
+  event_source_url?: string;
   attribution?: AttributionInput;
 }
 
@@ -69,7 +74,15 @@ function sanitizeEventSourceUrl(rawUrl?: string): string {
   if (!rawUrl) return DEFAULT_EVENT_SOURCE_URL;
   try {
     const parsed = new URL(rawUrl);
-    return `${parsed.origin}${parsed.pathname || '/'}`;
+    const host = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname || '/';
+    if (
+      host.includes('clinicadentariasantamariadosolivais.pt') ||
+      host.includes('clinicasantamariadosolivais.pt')
+    ) {
+      return `${parsed.origin}${pathname}`;
+    }
+    return `${DEFAULT_DOMAIN_ORIGIN}${pathname}`;
   } catch {
     return DEFAULT_EVENT_SOURCE_URL;
   }
@@ -100,14 +113,16 @@ function getMonetaryValueForTreatment(tratamento?: string): number {
     normalized.includes('implant') ||
     normalized.includes('protes') ||
     normalized.includes('reabilita') ||
-    normalized.includes('carga imediata')
+    normalized.includes('carga imediata') ||
+    normalized.includes('arcada')
   ) {
     return 745;
   }
   if (
     normalized.includes('ortodon') ||
     normalized.includes('invisalign') ||
-    normalized.includes('alinhador')
+    normalized.includes('alinhador') ||
+    normalized.includes('aparelho')
   ) {
     return 350;
   }
@@ -147,17 +162,19 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
 
   const nome = (body.nome || 'Paciente Website').trim();
   const normalizedPhone = normalizePortuguesePhone(body.telefone);
+  const email = (body.email || '').trim();
   const tratamento = (body.tratamento || 'Consulta de Avaliação Dentária').trim();
   const dia = (body.dia || 'Qualquer dia').trim();
   const hora = (body.hora || 'Qualquer horário').trim();
   const attribution = body.attribution || {};
   const cleanEventSourceUrl = sanitizeEventSourceUrl(
-    attribution.event_source_url || attribution.landing_page
+    body.event_source_url || attribution.event_source_url || attribution.landing_page
   );
+  const eventId = body.event_id || `lead_${Date.now()}`;
   const monetaryValue = getMonetaryValueForTreatment(tratamento);
 
-  // Envío directo opcional a Meta Conversions API (si META_CAPI_ACCESS_TOKEN está configurado)
-  // incluyendo siempre event_source_url obligatorio.
+  // Envío directo a Meta Conversions API (si META_CAPI_ACCESS_TOKEN está configurado)
+  // incluyendo siempre event_source_url, action_source='website' y event_id obligatorio.
   const metaCapiToken = process.env.META_CAPI_ACCESS_TOKEN;
   if (metaCapiToken && normalizedPhone) {
     const digitsOnlyPhone = normalizedPhone.replace(/\D/g, '');
@@ -172,10 +189,12 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
           {
             event_name: 'Lead',
             event_time: Math.floor(Date.now() / 1000),
+            event_id: eventId,
             action_source: 'website',
             event_source_url: cleanEventSourceUrl,
             user_data: {
               ph: [sha256Lower(digitsOnlyPhone)],
+              em: email ? [sha256Lower(email)] : undefined,
               fbp: attribution.fbp || undefined,
               fbc: attribution.fbc || undefined,
               client_user_agent: clientUserAgent,
@@ -183,6 +202,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
             custom_data: {
               currency: 'EUR',
               value: monetaryValue,
+              content_category: 'Serviços de Medicina Dentária',
             },
           },
         ],
@@ -190,7 +210,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     }).catch(() => {});
   }
 
-  // Envío siempre activo al Inbound Webhook de GoHighLevel (funciona sin necesidad de GHL_API_KEY)
+  // Envío siempre activo al Inbound Webhook de GoHighLevel incluyendo event_source_url en todas las variantes esperadas por GHL CAPI
   await fetch(GHL_WEBHOOK_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -199,13 +219,35 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       locationId: GHL_LOCATION_ID,
       name: nome,
       phone: normalizedPhone,
+      email: email || undefined,
       tratamento_de_interesse: tratamento,
       urgencia: dia,
       periodo_preferido: hora,
       monetary_value: monetaryValue,
-      event_source_url: cleanEventSourceUrl,
       submitted_at: new Date().toISOString(),
       ...attribution,
+      event_source_url: cleanEventSourceUrl,
+      eventSourceUrl: cleanEventSourceUrl,
+      action_source: 'website',
+      actionSource: 'website',
+      event_id: eventId,
+      eventId,
+      url: cleanEventSourceUrl,
+      page_url: cleanEventSourceUrl,
+      attributionSource: {
+        url: cleanEventSourceUrl,
+        event_source_url: cleanEventSourceUrl,
+        utmSource: attribution.utm_source || undefined,
+        utmMedium: attribution.utm_medium || undefined,
+        utmCampaign: attribution.utm_campaign || undefined,
+        utmContent: attribution.utm_content || undefined,
+        utmTerm: attribution.utm_term || undefined,
+        fbclid: attribution.fbclid || undefined,
+        gclid: attribution.gclid || undefined,
+        fbp: attribution.fbp || undefined,
+        fbc: attribution.fbc || undefined,
+        referrer: attribution.referrer || undefined,
+      },
     }),
   }).catch(() => {});
 

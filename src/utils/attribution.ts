@@ -13,22 +13,37 @@ export interface AttributionData {
   referrer: string;
   landing_page: string;
   event_source_url: string;
+  action_source: 'website';
   captured_at: string;
 }
 
 const STORAGE_KEY = 'smo_first_party_attribution';
-const DEFAULT_EVENT_SOURCE_URL = 'https://clinicadentariasantamariadosolivais.pt/';
+export const DEFAULT_EVENT_SOURCE_URL = 'https://www.clinicadentariasantamariadosolivais.pt/';
+const DEFAULT_DOMAIN_ORIGIN = 'https://www.clinicadentariasantamariadosolivais.pt';
 
-function getCleanEventSourceUrl(): string {
+/**
+ * Devuelve una URL limpia (sin query params ni fragmentos) en el dominio oficial de la clínica
+ * para cumplir con el requisito obligatorio `event_source_url` de Meta Conversions API (CAPI)
+ * y la política de privacidad de datos de salud de Meta.
+ */
+export function getCleanEventSourceUrl(): string {
   if (typeof window === 'undefined') return DEFAULT_EVENT_SOURCE_URL;
   try {
-    return `${window.location.origin}${window.location.pathname || '/'}`;
+    const host = (window.location.hostname || '').toLowerCase();
+    const pathname = window.location.pathname || '/';
+    if (
+      host.includes('clinicadentariasantamariadosolivais.pt') ||
+      host.includes('clinicasantamariadosolivais.pt')
+    ) {
+      return `${window.location.origin}${pathname}`;
+    }
+    return `${DEFAULT_DOMAIN_ORIGIN}${pathname}`;
   } catch {
     return DEFAULT_EVENT_SOURCE_URL;
   }
 }
 
-function readCookie(name: string): string {
+export function readCookie(name: string): string {
   if (typeof document === 'undefined' || !document.cookie) return '';
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
@@ -40,6 +55,7 @@ function readCookie(name: string): string {
  * publicitaria (UTM, fbclid, gclid, gbraid, wbraid, _fbp, _fbc, event_source_url y referrer).
  */
 export function initAttributionTracker(): AttributionData {
+  const cleanSourceUrl = getCleanEventSourceUrl();
   const empty: AttributionData = {
     utm_source: '',
     utm_medium: '',
@@ -53,8 +69,9 @@ export function initAttributionTracker(): AttributionData {
     fbp: '',
     fbc: '',
     referrer: '',
-    landing_page: DEFAULT_EVENT_SOURCE_URL,
-    event_source_url: DEFAULT_EVENT_SOURCE_URL,
+    landing_page: cleanSourceUrl,
+    event_source_url: cleanSourceUrl,
+    action_source: 'website',
     captured_at: new Date().toISOString(),
   };
 
@@ -75,8 +92,6 @@ export function initAttributionTracker(): AttributionData {
       fbcCookie = `fb.1.${Date.now()}.${fbclidParam}`;
     }
 
-    const cleanSourceUrl = getCleanEventSourceUrl();
-
     const updated: AttributionData = {
       utm_source: params.get('utm_source') || existing.utm_source || '',
       utm_medium: params.get('utm_medium') || existing.utm_medium || '',
@@ -92,6 +107,7 @@ export function initAttributionTracker(): AttributionData {
       referrer: existing.referrer || document.referrer || 'direct',
       landing_page: existing.landing_page || cleanSourceUrl,
       event_source_url: cleanSourceUrl,
+      action_source: 'website',
       captured_at: existing.captured_at || new Date().toISOString(),
     };
 
@@ -103,7 +119,8 @@ export function initAttributionTracker(): AttributionData {
 }
 
 /**
- * Obtiene los datos de atribución First-Party almacenados en la sesión actual.
+ * Obtiene los datos de atribución First-Party almacenados en la sesión actual,
+ * garantizando que `event_source_url` y `action_source` estén siempre presentes.
  */
 export function getStoredAttribution(): AttributionData {
   if (typeof window === 'undefined') {
@@ -119,8 +136,9 @@ export function getStoredAttribution(): AttributionData {
         ...parsed,
         fbp: parsed.fbp || readCookie('_fbp') || '',
         fbc: parsed.fbc || readCookie('_fbc') || '',
-        landing_page: parsed.landing_page || cleanSourceUrl,
-        event_source_url: parsed.event_source_url || cleanSourceUrl,
+        landing_page: cleanSourceUrl,
+        event_source_url: cleanSourceUrl,
+        action_source: 'website',
       };
     }
   } catch {

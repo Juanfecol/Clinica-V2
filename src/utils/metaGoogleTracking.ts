@@ -1,3 +1,5 @@
+import { getCleanEventSourceUrl } from './attribution';
+
 export type SanitizedDentalCategory =
   | 'Consulta de Implantologia e Reabilitação'
   | 'Consulta de Ortodontia'
@@ -9,6 +11,7 @@ export interface LeadConversionPayload {
   telefone?: string;
   tratamento: string;
   valorEstimado?: number;
+  eventId?: string;
 }
 
 declare global {
@@ -16,7 +19,12 @@ declare global {
     fbq?: (...args: unknown[]) => void;
     gtag?: (...args: unknown[]) => void;
     dataLayer?: Record<string, unknown>[];
+    __getCanonicalEventSourceUrl?: () => string;
   }
+}
+
+export function generateMetaEventId(prefix = 'lead'): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
@@ -34,7 +42,8 @@ export function sanitizeTreatmentForMeta(tratamento?: string): SanitizedDentalCa
     normalized.includes('implant') ||
     normalized.includes('protes') ||
     normalized.includes('reabilita') ||
-    normalized.includes('carga imediata')
+    normalized.includes('carga imediata') ||
+    normalized.includes('arcada')
   ) {
     return 'Consulta de Implantologia e Reabilitação';
   }
@@ -79,31 +88,35 @@ export function getEstimatedLeadValue(tratamento?: string, explicitValue?: numbe
 
 /**
  * Registra la conversión de Lead en:
- * 1) Meta Pixel (1754959305395666) con nombre sanitizado, valor en EUR y categoría 'Serviços de Medicina Dentária'
- * 2) Google Ads (AW-434250599) con las conversiones 'AW-434250599/koh5CPOs1uobEOfGiM8B' (formulario) y 'AW-434250599/grC7CL3rxeobEOfGiM8B' (WhatsApp)
+ * 1) Meta Pixel (1754959305395666) con nombre sanitizado, valor en EUR, event_source_url, action_source y eventID
+ * 2) Google Ads (AW-434250599) con las conversiones de formulario y WhatsApp
  * 3) GA4 / GTM mediante el evento 'generate_lead' en dataLayer
+ * Devuelve el `eventId` utilizado para deduplicación con la API de Conversiones (CAPI).
  */
-export function trackLeadConversion(data: LeadConversionPayload): void {
-  if (typeof window === 'undefined') return;
+export function trackLeadConversion(data: LeadConversionPayload): string {
+  const eventId = data.eventId || generateMetaEventId('lead');
+  if (typeof window === 'undefined') return eventId;
 
   const safeCategory = sanitizeTreatmentForMeta(data.tratamento);
   const value = getEstimatedLeadValue(data.tratamento, data.valorEstimado);
+  const eventSourceUrl = getCleanEventSourceUrl();
 
-  const eventSourceUrl =
-    typeof window !== 'undefined' && window.location
-      ? `${window.location.origin}${window.location.pathname || '/'}`
-      : 'https://clinicadentariasantamariadosolivais.pt/';
-
-  // a) Meta Pixel 1754959305395666 — Evento 'Lead' sanitizado con event_source_url
+  // a) Meta Pixel 1754959305395666 — Evento 'Lead' sanitizado con event_source_url y eventID para deduplicación CAPI
   try {
     if (typeof window.fbq === 'function') {
-      window.fbq('track', 'Lead', {
-        content_name: safeCategory,
-        content_category: 'Serviços de Medicina Dentária',
-        value,
-        currency: 'EUR',
-        event_source_url: eventSourceUrl,
-      });
+      window.fbq(
+        'track',
+        'Lead',
+        {
+          content_name: safeCategory,
+          content_category: 'Serviços de Medicina Dentária',
+          value,
+          currency: 'EUR',
+          event_source_url: eventSourceUrl,
+          action_source: 'website',
+        },
+        { eventID: eventId }
+      );
     }
   } catch {
     // Silencioso para no bloquear la experiencia del usuario
@@ -133,39 +146,48 @@ export function trackLeadConversion(data: LeadConversionPayload): void {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: 'generate_lead',
+      event_id: eventId,
       lead_category: safeCategory,
       content_category: 'Serviços de Medicina Dentária',
       value,
       currency: 'EUR',
       event_source_url: eventSourceUrl,
+      action_source: 'website',
     });
   } catch {
     // Silencioso
   }
+
+  return eventId;
 }
 
 /**
- * Registra el clic directo hacia WhatsApp en Meta Pixel, Google Ads y GA4.
+ * Registra el clic directo hacia WhatsApp en Meta Pixel, Google Ads y GA4,
+ * incluyendo siempre `event_source_url` y `action_source: 'website'`.
  */
-export function trackWhatsAppClick(tratamento?: string): void {
-  if (typeof window === 'undefined') return;
+export function trackWhatsAppClick(tratamento?: string): string {
+  const eventId = generateMetaEventId('contact');
+  if (typeof window === 'undefined') return eventId;
 
   const safeCategory = sanitizeTreatmentForMeta(tratamento);
   const value = getEstimatedLeadValue(tratamento);
-  const eventSourceUrl =
-    typeof window !== 'undefined' && window.location
-      ? `${window.location.origin}${window.location.pathname || '/'}`
-      : 'https://clinicadentariasantamariadosolivais.pt/';
+  const eventSourceUrl = getCleanEventSourceUrl();
 
   try {
     if (typeof window.fbq === 'function') {
-      window.fbq('track', 'Contact', {
-        content_name: safeCategory,
-        content_category: 'Serviços de Medicina Dentária',
-        value,
-        currency: 'EUR',
-        event_source_url: eventSourceUrl,
-      });
+      window.fbq(
+        'track',
+        'Contact',
+        {
+          content_name: safeCategory,
+          content_category: 'Serviços de Medicina Dentária',
+          value,
+          currency: 'EUR',
+          event_source_url: eventSourceUrl,
+          action_source: 'website',
+        },
+        { eventID: eventId }
+      );
     }
   } catch {
     // Silencioso
@@ -187,14 +209,19 @@ export function trackWhatsAppClick(tratamento?: string): void {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: 'whatsapp_click',
+      event_id: eventId,
       lead_category: safeCategory,
       content_category: 'Serviços de Medicina Dentária',
       value,
       currency: 'EUR',
+      event_source_url: eventSourceUrl,
+      action_source: 'website',
     });
   } catch {
     // Silencioso
   }
+
+  return eventId;
 }
 
 /**

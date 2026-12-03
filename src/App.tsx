@@ -257,8 +257,8 @@ const TEAM_MEMBERS: TeamMember[] = [
     specialty: 'Mãos tranquilas em terceiros molares inclusos, cirurgia oral e regeneração óssea',
     img: 'https://clinica-santa-maria-dos-olivais.b-cdn.net/dr_julio_clinica_smo.jpg',
     imagePosition: '50% 0%',
-    scale: 1.06,
-    transformOrigin: '50% 15%',
+    scale: 1.02,
+    transformOrigin: '50% 4%',
   },
   {
     id: 'team-7',
@@ -268,8 +268,8 @@ const TEAM_MEMBERS: TeamMember[] = [
     specialty: 'Alívio da dor, reabilitação protética confortável e coroas cerâmicas',
     img: 'https://clinica-santa-maria-dos-olivais.b-cdn.net/dra_francisco.jpeg',
     imagePosition: '50% 0%',
-    scale: 1.08,
-    transformOrigin: '50% 15%',
+    scale: 1.03,
+    transformOrigin: '50% 4%',
   },
   {
     id: 'team-8',
@@ -278,9 +278,9 @@ const TEAM_MEMBERS: TeamMember[] = [
     omd: 'Médica Dentista · OMD',
     specialty: 'Prevenção, higiene oral ultrassónica, próteses confortáveis, branqueamento e goteiras de bruxismo',
     img: 'https://clinica-santa-maria-dos-olivais.b-cdn.net/dra_ladine_clinica_santa_maria_dos_olivais.jpeg',
-    imagePosition: '50% 4%',
-    scale: 1.06,
-    transformOrigin: '50% 15%',
+    imagePosition: '50% 2%',
+    scale: 1.02,
+    transformOrigin: '50% 4%',
   },
   {
     id: 'team-carla',
@@ -1089,6 +1089,8 @@ export default function App() {
     const parallaxNodes = Array.from(document.querySelectorAll<HTMLElement>('[data-parallax-id]')).map(
       (el) => ({
         el,
+        id: el.getAttribute('data-parallax-id') || '',
+        mode: el.getAttribute('data-parallax-mode') || 'standard',
         parent: (el.parentElement as HTMLElement) || el,
         speed: parseFloat(el.getAttribute('data-parallax') || '0.18'),
       })
@@ -1257,19 +1259,27 @@ export default function App() {
         }
       }
 
-      // F. VERTICAL PARALLAX (DESKTOP ONLY — AVOIDS MOBILE GPU REPAINTS)
+      // F. VERTICAL PARALLAX (ALL SECTIONS — MOBILE & DESKTOP, HEAD-SAFE FOR DOCTOR PORTRAITS)
       for (let i = 0; i < parallaxNodes.length; i++) {
-        const { el, parent, speed } = parallaxNodes[i];
-        if (!isDesktop) {
-          if (el.style.transform && el.style.transform !== 'none') {
-            el.style.transform = 'none';
-          }
-          continue;
-        }
+        const { el, mode, parent, speed } = parallaxNodes[i];
         const rect = parent.getBoundingClientRect();
-        if (rect.bottom > 0 && rect.top < vh) {
-          const relY = (vh * 0.5 - (rect.top + rect.height * 0.5)) * speed;
-          el.style.transform = `translate3d(0, ${relY.toFixed(1)}px, 0)`;
+        if (rect.height > 0 && rect.bottom > -80 && rect.top < vh + 80) {
+          const effectiveSpeed = !isDesktop ? speed * 1.1 : speed;
+          const rawRelY = (vh * 0.5 - (rect.top + rect.height * 0.5)) * effectiveSpeed;
+
+          if (mode === 'doctor') {
+            // Para retratos de doctores: anclaje superior seguro que evita subir la imagen por encima de la cabeza
+            const maxUpShift = rect.height * 0.018;
+            const maxDownShift = rect.height * 0.024;
+            const relY = clampValue(rawRelY * 0.45, -maxUpShift, maxDownShift);
+            const prog = clampValue((vh - rect.top) / Math.max(1, vh + rect.height), 0, 1);
+            const scaleVal = 1 + prog * 0.04;
+            el.style.transform = `translate3d(0, ${relY.toFixed(1)}px, 0) scale(${scaleVal.toFixed(4)})`;
+          } else {
+            const maxShift = rect.height * 0.085;
+            const relY = clampValue(rawRelY, -maxShift, maxShift);
+            el.style.transform = `translate3d(0, ${relY.toFixed(1)}px, 0)`;
+          }
         }
       }
     };
@@ -1331,10 +1341,19 @@ export default function App() {
     const valorEstimado = getEstimatedLeadValue(bookingTreatment);
     const attribution = getStoredAttribution();
 
+    // a) Registro de conversión en Meta Pixel (sanitizado con event_source_url y eventID), Google Ads y GA4
+    const eventId = trackLeadConversion({
+      nome: cleanName,
+      telefone: cleanPhone,
+      tratamento: bookingTreatment || localizedTreatmentTitle,
+      valorEstimado,
+    });
+
+    const cleanSourceUrl = attribution.event_source_url;
     const GHL_WEBHOOK_URL =
       'https://services.leadconnectorhq.com/hooks/gfTxFynWnzP12lVZbIc4/webhook-trigger/2b018942-88ea-4461-8422-d8a9b5d99565';
 
-    // a) Envío silencioso en segundo plano a GoHighLevel (Inbound Webhook directo + /api/ghl-lead) con atribución First-Party
+    // b) Envío silencioso en segundo plano a GoHighLevel (Inbound Webhook directo + /api/ghl-lead) con event_source_url obligatorio
     try {
       fetch(GHL_WEBHOOK_URL, {
         method: 'POST',
@@ -1350,6 +1369,28 @@ export default function App() {
           preferencia_contacto: 'WhatsApp',
           submitted_at: new Date().toISOString(),
           ...attribution,
+          event_source_url: cleanSourceUrl,
+          eventSourceUrl: cleanSourceUrl,
+          action_source: 'website',
+          actionSource: 'website',
+          event_id: eventId,
+          eventId,
+          url: cleanSourceUrl,
+          page_url: cleanSourceUrl,
+          attributionSource: {
+            url: cleanSourceUrl,
+            event_source_url: cleanSourceUrl,
+            utmSource: attribution.utm_source || undefined,
+            utmMedium: attribution.utm_medium || undefined,
+            utmCampaign: attribution.utm_campaign || undefined,
+            utmContent: attribution.utm_content || undefined,
+            utmTerm: attribution.utm_term || undefined,
+            fbclid: attribution.fbclid || undefined,
+            gclid: attribution.gclid || undefined,
+            fbp: attribution.fbp || undefined,
+            fbc: attribution.fbc || undefined,
+            referrer: attribution.referrer || undefined,
+          },
         }),
       }).catch(() => {});
 
@@ -1363,20 +1404,14 @@ export default function App() {
           tratamento: localizedTreatmentTitle,
           dia: selectedDay,
           hora: selectedTime,
+          event_id: eventId,
+          event_source_url: cleanSourceUrl,
           attribution,
         }),
       }).catch(() => {});
     } catch {
       // Silencioso para no bloquear la navegación del usuario
     }
-
-    // b) Registro de conversión en Meta Pixel (sanitizado), Google Ads y GA4
-    trackLeadConversion({
-      nome: cleanName,
-      telefone: cleanPhone,
-      tratamento: bookingTreatment || localizedTreatmentTitle,
-      valorEstimado,
-    });
 
     // c) Apertura inmediata de WhatsApp con mensaje personalizado
     const waText = tr.marcacao.whatsappMessage({
@@ -1516,14 +1551,19 @@ export default function App() {
             <img
               src="https://clinica-santa-maria-dos-olivais.b-cdn.net/doctora_ana_mata_head.JPG"
               alt={tr.hero.doctorAlt}
+              width={4752}
+              height={3168}
               className="absolute top-0 right-0 h-full w-auto max-w-none select-none pointer-events-none"
               style={{
-                transform: 'translateX(26%) scaleX(-1)',
+                aspectRatio: '3 / 2',
+                transform: 'translate3d(26%, 0, 0) scaleX(-1)',
                 transformOrigin: '50% 50%',
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
               }}
               loading="eager"
               fetchPriority="high"
-              decoding="async"
+              decoding="sync"
             />
           </div>
 
@@ -1688,7 +1728,7 @@ export default function App() {
           loop
           muted
           playsInline
-          className="absolute -top-[13%] left-0 w-full h-[126%] object-cover object-center md:will-change-transform pointer-events-none"
+          className="absolute -top-[13%] left-0 w-full h-[126%] object-cover object-center will-change-transform pointer-events-none"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
 
@@ -1764,7 +1804,7 @@ export default function App() {
                 <div className="aspect-[16/10] lg:aspect-[4/3.6] overflow-hidden relative bg-paper rounded-2xl sm:rounded-[26px] shadow-[0_18px_45px_rgba(45,50,119,0.09)] border border-ink/8">
                   <img
                     data-parallax-id="consulta-img"
-                    data-parallax="0.14"
+                    data-parallax="0.16"
                     src="https://clinica-santa-maria-dos-olivais.b-cdn.net/ouvimos_clinica_santa_maria_dos_olivais.jpeg"
                     alt={tr.primeiraConsulta.imgAlt}
                     referrerPolicy="no-referrer"
@@ -1775,7 +1815,7 @@ export default function App() {
                     }}
                     loading="lazy"
                     decoding="async"
-                    className="absolute -top-[10%] left-0 w-full h-[120%] object-cover object-center md:will-change-transform"
+                    className="absolute -top-[14%] left-0 w-full h-[128%] object-cover object-center will-change-transform"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink/25 via-transparent to-transparent pointer-events-none" />
                 </div>
@@ -1971,11 +2011,13 @@ export default function App() {
                     >
                       <div className="aspect-[9/16] w-full overflow-hidden rounded-[24px] bg-stone relative shadow-[0_20px_44px_-12px_rgba(30,34,88,0.18)]">
                         <img
+                          data-parallax-id={`tratamento-mob-${index}`}
+                          data-parallax="0.14"
                           src={t.img}
                           alt={localizedItem.title}
                           loading={shouldPreloadTreatments || index < 3 ? 'eager' : 'lazy'}
                           decoding="async"
-                          className="w-full h-full object-cover object-center block"
+                          className="absolute -top-[8%] left-0 w-full h-[116%] object-cover object-center block will-change-transform"
                         />
 
                         {/* Velo cristalino ligero para resaltar el panel Liquid Glass */}
@@ -2166,24 +2208,30 @@ export default function App() {
                       }}
                       className="aspect-[9/15] w-full overflow-hidden rounded-[28px] bg-stone relative shadow-[0_26px_60px_-14px_rgba(30,34,88,0.22)] group cursor-pointer ml-auto"
                     >
-                      {TREATMENTS.map((item, idx) => {
-                        const locItem = tr.tratamentosSection.items[item.id] || item;
-                        const isShown = activeTreatmentIdx === idx;
-                        return (
-                          <img
-                            key={item.id}
-                            src={item.img}
-                            alt={locItem.title}
-                            loading={shouldPreloadTreatments || idx < 3 ? 'eager' : 'lazy'}
-                            decoding="async"
-                            className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out ${
-                              isShown
-                                ? 'opacity-100 scale-100 z-10'
-                                : 'opacity-0 scale-[1.04] z-0 pointer-events-none'
-                            }`}
-                          />
-                        );
-                      })}
+                      <div
+                        data-parallax-id="tratamentos-desk-img"
+                        data-parallax="0.13"
+                        className="absolute -top-[8%] left-0 w-full h-[116%] will-change-transform"
+                      >
+                        {TREATMENTS.map((item, idx) => {
+                          const locItem = tr.tratamentosSection.items[item.id] || item;
+                          const isShown = activeTreatmentIdx === idx;
+                          return (
+                            <img
+                              key={item.id}
+                              src={item.img}
+                              alt={locItem.title}
+                              loading={shouldPreloadTreatments || idx < 3 ? 'eager' : 'lazy'}
+                              decoding="async"
+                              className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out ${
+                                isShown
+                                  ? 'opacity-100 scale-100 z-10'
+                                  : 'opacity-0 scale-[1.04] z-0 pointer-events-none'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
 
                       {/* Velo cristalino sutil para realzar la refracción del Liquid Glass */}
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0d1530]/35 via-transparent to-transparent z-20 pointer-events-none" />
@@ -2287,28 +2335,37 @@ export default function App() {
                       }`}
                     >
                       <div
-                        className={`w-full h-full transition-transform duration-700 ease-out will-change-transform ${
-                          isForegroundMobile
-                            ? 'scale-[1.03] lg:scale-100 lg:group-hover:scale-105'
-                            : 'scale-100 lg:group-hover:scale-105'
-                        }`}
+                        data-parallax-id={`equipa-img-${index}`}
+                        data-parallax-mode="doctor"
+                        data-parallax="0.12"
+                        style={{ transformOrigin: '50% 6%' }}
+                        className="absolute -top-[2.5%] left-0 w-full h-[110%] will-change-transform"
                       >
-                        <img
-                          src={member.img}
-                          alt={member.name}
-                          loading={shouldPreloadEquipa || index < 2 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          style={{
-                            objectPosition: member.imagePosition || '50% 0%',
-                            transform: member.scale ? `scale(${member.scale})` : undefined,
-                            transformOrigin: member.transformOrigin || '50% 15%',
-                          }}
-                          className={`w-full h-full object-cover transition-all duration-700 ease-out ${
+                        <div
+                          style={{ transformOrigin: '50% 6%' }}
+                          className={`w-full h-full transition-transform duration-700 ease-out will-change-transform ${
                             isForegroundMobile
-                              ? 'grayscale-0 contrast-100 opacity-100 lg:grayscale lg:contrast-105 lg:opacity-90 lg:group-hover:grayscale-0 lg:group-hover:contrast-100 lg:group-hover:opacity-100'
-                              : 'grayscale contrast-105 opacity-85 lg:opacity-90 lg:group-hover:grayscale-0 lg:group-hover:contrast-100 lg:group-hover:opacity-100'
+                              ? 'scale-[1.02] lg:scale-100 lg:group-hover:scale-[1.035]'
+                              : 'scale-100 lg:group-hover:scale-[1.035]'
                           }`}
-                        />
+                        >
+                          <img
+                            src={member.img}
+                            alt={member.name}
+                            loading={shouldPreloadEquipa || index < 2 ? 'eager' : 'lazy'}
+                            decoding="async"
+                            style={{
+                              objectPosition: member.imagePosition || '50% 0%',
+                              transform: member.scale ? `scale(${member.scale})` : undefined,
+                              transformOrigin: member.transformOrigin || '50% 15%',
+                            }}
+                            className={`w-full h-full object-cover transition-all duration-700 ease-out ${
+                              isForegroundMobile
+                                ? 'grayscale-0 contrast-100 opacity-100 lg:grayscale lg:contrast-105 lg:opacity-90 lg:group-hover:grayscale-0 lg:group-hover:contrast-100 lg:group-hover:opacity-100'
+                                : 'grayscale contrast-105 opacity-85 lg:opacity-90 lg:group-hover:grayscale-0 lg:group-hover:contrast-100 lg:group-hover:opacity-100'
+                            }`}
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -2406,13 +2463,19 @@ export default function App() {
                       className="group w-[78vw] max-w-[330px] sm:max-w-none sm:w-[520px] md:w-[600px] lg:w-[660px] shrink-0 cursor-pointer"
                     >
                       <div className="clinica-photo-frame aspect-video max-h-[46svh] sm:max-h-[54vh] lg:max-h-none w-full relative mb-2 sm:mb-3 bg-[#1e222a] overflow-hidden rounded-2xl shadow-sm">
-                        <img
-                          className="clinica-editorial-img w-full h-full object-cover object-center block group-hover:scale-[1.025] transition-transform duration-700 ease-out"
-                          src={space.src}
-                          alt={`${space.num} ${localizedSpace.title}`}
-                          loading={shouldPreloadClinica || idx < 2 ? 'eager' : 'lazy'}
-                          decoding="async"
-                        />
+                        <div
+                          data-parallax-id={`clinica-img-${idx}`}
+                          data-parallax="0.14"
+                          className="absolute -top-[12%] left-0 w-full h-[124%] will-change-transform"
+                        >
+                          <img
+                            className="clinica-editorial-img w-full h-full object-cover object-center block group-hover:scale-[1.025] transition-transform duration-700 ease-out"
+                            src={space.src}
+                            alt={`${space.num} ${localizedSpace.title}`}
+                            loading={shouldPreloadClinica || idx < 2 ? 'eager' : 'lazy'}
+                            decoding="async"
+                          />
+                        </div>
                         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-40 group-hover:opacity-15 transition-opacity duration-500 pointer-events-none" />
                       </div>
                       <div className="pt-0.5 pb-1">
@@ -2447,7 +2510,7 @@ export default function App() {
           alt={tr.smileBanner.alt}
           loading="lazy"
           decoding="async"
-          className="absolute -top-[13%] left-0 w-full h-[126%] object-cover object-center md:will-change-transform"
+          className="absolute -top-[13%] left-0 w-full h-[126%] object-cover object-center will-change-transform"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/40 to-black/25" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-black/25" />
@@ -2646,11 +2709,15 @@ export default function App() {
                 {/* Coluna Esquerda: Retrato Dra. Ana Mata + Resumo da Avaliação Clínica (20€) */}
                 <div className="lg:col-span-5 relative min-h-[500px] sm:min-h-[560px] lg:min-h-full bg-clinic-navy overflow-hidden flex flex-col justify-end">
                   <img
+                    data-parallax-id="marcacao-doctor-img"
+                    data-parallax-mode="doctor"
+                    data-parallax="0.12"
+                    style={{ transformOrigin: '50% 6%' }}
                     src="https://clinica-santa-maria-dos-olivais.b-cdn.net/dra_ana_mata_2026.JPG"
                     alt={tr.marcacao.doctorAlt}
                     loading="lazy"
                     decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover object-top"
+                    className="absolute -top-[2.5%] left-0 w-full h-[110%] object-cover object-top will-change-transform"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#101218] via-[#101218]/60 to-transparent" />
 
@@ -2813,13 +2880,15 @@ export default function App() {
               <div className="lg:col-span-6">
                 <div className="relative aspect-[16/9] w-full overflow-hidden bg-black rounded-2xl border border-white/10 shadow-lg">
                   {!showMap ? (
-                    <div id="map-card-preview" className="absolute inset-0">
+                    <div id="map-card-preview" className="absolute inset-0 overflow-hidden">
                       <img
+                        data-parallax-id="map-card-preview-img"
+                        data-parallax="0.18"
                         src="https://clinica-santa-maria-dos-olivais.b-cdn.net/clinica_dentaria_santa_maria_dos_olivais_moscavide.jpg"
                         alt="Clínica Santa Maria dos Olivais — Estrada de Moscavide N 32C Lisboa"
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-full object-cover"
+                        className="absolute -top-[10%] left-0 w-full h-[120%] object-cover will-change-transform"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent" />
                       <div className="absolute bottom-3.5 left-3.5 right-3.5 sm:bottom-5 sm:left-5 sm:right-5 flex items-end justify-between gap-2">

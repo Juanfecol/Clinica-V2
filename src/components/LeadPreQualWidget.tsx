@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, MessageCircle } from "lucide-react";
+import { LiquidButton } from "./LiquidGlass";
+import { getCleanEventSourceUrl, readCookie } from "../utils/attribution";
+import {
+  generateMetaEventId,
+  trackLeadConversion,
+  trackWhatsAppClick,
+} from "../utils/metaGoogleTracking";
 
 /**
  * Inbound Webhook de GoHighLevel
@@ -30,16 +37,27 @@ interface AttributionData {
   utm_term: string;
   fbclid: string;
   gclid: string;
+  fbp: string;
+  fbc: string;
   landing_page: string;
+  event_source_url: string;
+  action_source: "website";
   referrer: string;
 }
 
 function captureAttribution(): AttributionData {
   const storageKey = "csmo_attribution_v1";
+  const cleanSourceUrl = getCleanEventSourceUrl();
   try {
     const params = new URLSearchParams(window.location.search);
     const savedRaw = sessionStorage.getItem(storageKey);
     const saved: Partial<AttributionData> = savedRaw ? JSON.parse(savedRaw) : {};
+    const fbclid = params.get("fbclid") || saved.fbclid || "";
+    const fbp = readCookie("_fbp") || saved.fbp || "";
+    let fbc = readCookie("_fbc") || saved.fbc || "";
+    if (!fbc && fbclid) {
+      fbc = `fb.1.${Date.now()}.${fbclid}`;
+    }
 
     const data: AttributionData = {
       utm_source: params.get("utm_source") || saved.utm_source || "",
@@ -47,9 +65,13 @@ function captureAttribution(): AttributionData {
       utm_campaign: params.get("utm_campaign") || saved.utm_campaign || "",
       utm_content: params.get("utm_content") || saved.utm_content || "",
       utm_term: params.get("utm_term") || saved.utm_term || "",
-      fbclid: params.get("fbclid") || saved.fbclid || "",
+      fbclid,
       gclid: params.get("gclid") || saved.gclid || "",
-      landing_page: saved.landing_page || window.location.href,
+      fbp,
+      fbc,
+      landing_page: saved.landing_page || cleanSourceUrl,
+      event_source_url: cleanSourceUrl,
+      action_source: "website",
       referrer: saved.referrer || document.referrer || "",
     };
 
@@ -64,7 +86,11 @@ function captureAttribution(): AttributionData {
       utm_term: "",
       fbclid: "",
       gclid: "",
-      landing_page: typeof window !== "undefined" ? window.location.href : "",
+      fbp: "",
+      fbc: "",
+      landing_page: cleanSourceUrl,
+      event_source_url: cleanSourceUrl,
+      action_source: "website",
       referrer: "",
     };
   }
@@ -119,10 +145,26 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
     }
 
     setLoading(true);
+    const currentAttribution = attribution || captureAttribution();
+    const cleanSourceUrl =
+      currentAttribution.event_source_url || getCleanEventSourceUrl();
+    const normalizedPhone = cleanPhone.startsWith("351")
+      ? `+${cleanPhone}`
+      : `+351${cleanPhone}`;
+    const eventId = generateMetaEventId("lead");
+
+    // 1. Dispara evento de conversão 'Lead' no Meta Pixel (com event_source_url e eventID), Google Ads e GA4
+    trackLeadConversion({
+      nome: name.trim(),
+      telefone: normalizedPhone,
+      tratamento: treatment,
+      eventId,
+    });
+
     const payload = {
       source: "website_prequal_widget",
       name: name.trim(),
-      phone: cleanPhone.startsWith("351") ? `+${cleanPhone}` : `+351${cleanPhone}`,
+      phone: normalizedPhone,
       email: email.trim(),
       tratamento_de_interesse: treatment,
       urgencia: urgency,
@@ -131,10 +173,53 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
       preferencia_contacto: "WhatsApp",
       rgpd_consent: true,
       submitted_at: new Date().toISOString(),
-      ...(attribution || captureAttribution()),
+      ...currentAttribution,
+      event_source_url: cleanSourceUrl,
+      eventSourceUrl: cleanSourceUrl,
+      action_source: "website",
+      actionSource: "website",
+      event_id: eventId,
+      eventId,
+      url: cleanSourceUrl,
+      page_url: cleanSourceUrl,
+      attributionSource: {
+        url: cleanSourceUrl,
+        event_source_url: cleanSourceUrl,
+        utmSource: currentAttribution.utm_source || undefined,
+        utmMedium: currentAttribution.utm_medium || undefined,
+        utmCampaign: currentAttribution.utm_campaign || undefined,
+        utmContent: currentAttribution.utm_content || undefined,
+        utmTerm: currentAttribution.utm_term || undefined,
+        fbclid: currentAttribution.fbclid || undefined,
+        gclid: currentAttribution.gclid || undefined,
+        fbp: currentAttribution.fbp || undefined,
+        fbc: currentAttribution.fbc || undefined,
+        referrer: currentAttribution.referrer || undefined,
+      },
     };
 
     try {
+      // 2. Envia também ao endpoint /api/ghl-lead em segundo plano (sincronização CAPI e contacto GHL com event_source_url)
+      fetch("/api/ghl-lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          nome: name.trim(),
+          telefone: normalizedPhone,
+          email: email.trim(),
+          tratamento: treatment,
+          dia: urgency,
+          hora: period,
+          event_id: eventId,
+          event_source_url: cleanSourceUrl,
+          attribution: {
+            ...currentAttribution,
+            event_source_url: cleanSourceUrl,
+          },
+        }),
+      }).catch(() => {});
+
       if (GHL_WEBHOOK_URL && !GHL_WEBHOOK_URL.includes("TU_WEBHOOK_AQUI")) {
         await fetch(GHL_WEBHOOK_URL, {
           method: "POST",
@@ -350,21 +435,23 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <button
+            <LiquidButton
               type="button"
+              variant="secondary"
               onClick={() => setStep(1)}
-              className="text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer"
+              className="!px-4 !py-2 !text-xs !font-medium text-ink cursor-pointer"
             >
-              ← Voltar
-            </button>
-            <button
+              <span>← Voltar</span>
+            </LiquidButton>
+            <LiquidButton
               type="button"
+              variant="primary"
               onClick={() => setStep(3)}
-              className="rounded-full bg-clinic-navy px-6 py-2.5 text-xs font-semibold text-white hover:bg-clinic-navy/90 transition-all shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+              className="!px-6 !py-2.5 !text-xs !font-semibold cursor-pointer"
             >
               <span>Continuar</span>
               <ArrowRight size={13} />
-            </button>
+            </LiquidButton>
           </div>
         </div>
       )}
@@ -471,21 +558,23 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
           )}
 
           <div className="flex items-center justify-between pt-2 gap-3">
-            <button
+            <LiquidButton
               type="button"
+              variant="secondary"
               onClick={() => setStep(2)}
-              className="text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer"
+              className="!px-4 !py-2 !text-xs !font-medium text-ink cursor-pointer"
             >
-              ← Voltar
-            </button>
-            <button
+              <span>← Voltar</span>
+            </LiquidButton>
+            <LiquidButton
               type="submit"
+              variant="lime"
               disabled={loading}
-              className="rounded-full bg-[#d4e157] text-[#14161A] px-6 py-3 text-xs sm:text-[13px] font-semibold hover:brightness-105 transition-all shadow-md disabled:opacity-60 cursor-pointer inline-flex items-center gap-2"
+              className="!px-6 !py-3 !text-xs sm:!text-[13px] !font-semibold disabled:opacity-60 cursor-pointer"
             >
               <MessageCircle size={15} strokeWidth={2.1} />
               <span>{loading ? "A enviar..." : "Receber horários no WhatsApp"}</span>
-            </button>
+            </LiquidButton>
           </div>
         </form>
       )}
@@ -504,22 +593,25 @@ export const LeadPreQualWidget: React.FC<LeadPreQualWidgetProps> = ({
             oficial (+351 912 907 024). Se preferir acelerar, pode abrir o chat agora:
           </p>
           <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
-            <a
+            <LiquidButton
               href={buildWhatsAppUrl()}
+              onClick={() => trackWhatsAppClick(treatment)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 transition-colors shadow-sm"
+              variant="lime"
+              className="!px-6 !py-3 !text-xs sm:!text-sm !font-semibold"
             >
               <MessageCircle size={16} />
               <span>Abrir WhatsApp da Clínica</span>
-            </a>
-            <button
+            </LiquidButton>
+            <LiquidButton
               type="button"
+              variant="secondary"
               onClick={() => setStep(1)}
-              className="text-xs font-medium text-muted hover:text-ink underline underline-offset-4 cursor-pointer"
+              className="!px-4 !py-2.5 !text-xs !font-medium text-ink cursor-pointer"
             >
-              Fazer novo pedido
-            </button>
+              <span>Fazer novo pedido</span>
+            </LiquidButton>
           </div>
         </div>
       )}
